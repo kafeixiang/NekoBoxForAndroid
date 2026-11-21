@@ -323,6 +323,23 @@ fun StandardV2RayBean.parseDuckSoft(url: HttpUrl) {
     url.queryParameter("spoof_method")?.let {
         tlsSpoofMethod = it
     }
+    url.queryParameter("client_cert")?.let {
+        clientCertificate = it
+    }
+    url.queryParameter("client_key")?.let {
+        clientKey = it
+    }
+    url.queryParameter("headers")?.let {
+        customHeaders = it.replace("&", "\n")
+    }
+    if (this is VMessBean && !isVLESS) {
+        url.queryParameter("global_padding")?.let {
+            globalPadding = it == "1" || it == "true"
+        }
+        url.queryParameter("authenticated_length")?.let {
+            authenticatedLength = it == "1" || it == "true"
+        }
+    }
 }
 
 // 不确定是谁的格式
@@ -627,7 +644,25 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
                         builder.addQueryParameter("spoof_method", tlsSpoofMethod)
                     }
                 }
+                if (!clientCertificate.isNullOrBlank()) {
+                    builder.addQueryParameter("client_cert", clientCertificate)
+                }
+                if (!clientKey.isNullOrBlank()) {
+                    builder.addQueryParameter("client_key", clientKey)
+                }
             }
+        }
+    }
+
+    if (!customHeaders.isNullOrBlank()) {
+        builder.addQueryParameter("headers", customHeaders.replace("\n", "&"))
+    }
+    if (this is VMessBean && !isVLESS) {
+        if (globalPadding == true) {
+            builder.addQueryParameter("global_padding", "1")
+        }
+        if (authenticatedLength == true) {
+            builder.addQueryParameter("authenticated_length", "1")
         }
     }
 
@@ -648,6 +683,25 @@ fun StandardV2RayBean.toUriVMessVLESSTrojan(isTrojan: Boolean): String {
     return builder.toLink(if (isTrojan) "trojan" else "vless")
 }
 
+fun parseCustomHeaders(raw: String?): Map<String, String> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    val map = mutableMapOf<String, String>()
+    raw.lineSequence().forEach { line ->
+        val trimmed = line.trim()
+        if (trimmed.isNotEmpty() && !trimmed.startsWith("#")) {
+            val idx = trimmed.indexOf(':')
+            if (idx > 0) {
+                val key = trimmed.substring(0, idx).trim()
+                val value = trimmed.substring(idx + 1).trim()
+                if (key.isNotEmpty()) {
+                    map[key] = value
+                }
+            }
+        }
+    }
+    return map
+}
+
 fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportOptions? {
     when (bean.type) {
         "tcp" -> {
@@ -661,6 +715,10 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
 
                 if (!bean.host.isNullOrBlank()) {
                     headers["Host"] = bean.host
+                }
+                val extraHeaders = parseCustomHeaders(bean.customHeaders)
+                if (extraHeaders.isNotEmpty()) {
+                    headers.putAll(extraHeaders)
                 }
 
                 if (!bean.path.isNullOrBlank() && bean.path.contains("?ed=")) {
@@ -709,6 +767,10 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                     host = bean.host.split(",")
                 }
                 path = bean.path?.takeIf { it.isNotBlank() } ?: "/"
+                val extraHeaders = parseCustomHeaders(bean.customHeaders)
+                if (extraHeaders.isNotEmpty()) {
+                    headers = extraHeaders
+                }
             }
         }
 
@@ -730,6 +792,10 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                 type = "httpupgrade"
                 host = bean.host
                 path = bean.path
+                val extraHeaders = parseCustomHeaders(bean.customHeaders)
+                if (extraHeaders.isNotEmpty()) {
+                    headers = extraHeaders
+                }
             }
         }
 
@@ -739,6 +805,10 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
                 mode = bean.xhttpMode?.takeIf { it.isNotBlank() } ?: "auto"
                 host = bean.host?.takeIf { it.isNotBlank() }
                 path = bean.path?.takeIf { it.isNotBlank() } ?: "/"
+                val extraHeaders = parseCustomHeaders(bean.customHeaders)
+                if (extraHeaders.isNotEmpty()) {
+                    headers = extraHeaders
+                }
             }
             
             // Merge xhttpExtra JSON config if present
@@ -859,6 +929,12 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
         if (bean.tlsHandshakeTimeout != null && bean.tlsHandshakeTimeout > 0) {
             handshake_timeout = bean.tlsHandshakeTimeout.toLong()
         }
+        if (!bean.clientCertificate.isNullOrBlank()) {
+            client_certificate = listOf(bean.clientCertificate)
+        }
+        if (!bean.clientKey.isNullOrBlank()) {
+            client_key = listOf(bean.clientKey)
+        }
     }
 }
 
@@ -902,6 +978,12 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
                 uuid = bean.uuid
                 alter_id = bean.alterId
                 security = bean.encryption?.takeIf { it.isNotBlank() } ?: "auto"
+                if (bean.globalPadding == true) {
+                    global_padding = true
+                }
+                if (bean.authenticatedLength == true) {
+                    authenticated_length = true
+                }
                 when (bean.packetEncoding) {
                     1 -> packet_encoding = "packetaddr"
                     2 -> packet_encoding = "xudp"

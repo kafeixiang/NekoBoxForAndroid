@@ -850,4 +850,19 @@
     <string name="custom_rules_provider">自定义</string>
     <string name="rules_geosite_url">geosite 链接</string>
     <string name="rules_geoip_url">geoip 链接</string>
+
+    <string name="wireguard_allowed_ips">允许的 IP (Allowed IPs)</string>
+    <string name="wireguard_allowed_ips_summary">逗号或换行分隔的目标 IP 范围（默认：0.0.0.0/0, ::/0）</string>
+    <string name="brutal_debug">Brutal 调试日志 (Brutal Debug)</string>
+    <string name="brutal_debug_summary">定期输出 Brutal 拥塞控制速率与丢包调试日志</string>
+    <string name="vmess_global_padding">全局填充 (Global Padding)</string>
+    <string name="vmess_global_padding_summary">为 VMess 协议的所有数据包添加随机填充以防特征检测</string>
+    <string name="vmess_authenticated_length">认证包长度 (Authenticated Length)</string>
+    <string name="vmess_authenticated_length_summary">认证数据包长度以抵御长度篡改与伪造攻击</string>
+    <string name="custom_headers">自定义请求头 (Headers)</string>
+    <string name="custom_headers_summary">自定义 HTTP 请求头，每行一个 Key: Value</string>
+    <string name="client_certificate">客户端证书 (Client Certificate)</string>
+    <string name="client_certificate_summary">PEM 格式的客户端证书内容（用于 mTLS 双向认证）</string>
+    <string name="client_key">客户端私钥 (Client Key)</string>
+    <string name="client_key_summary">PEM 格式的客户端私钥内容（用于 mTLS 双向认证）</string>
 </resources>

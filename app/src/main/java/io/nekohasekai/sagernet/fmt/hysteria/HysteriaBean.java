@@ -40,6 +40,7 @@ public class HysteriaBean extends AbstractBean {
     public String obfsType;
     public Integer geckoMinPacketSize;
     public Integer geckoMaxPacketSize;
+    public Boolean brutalDebug;
 
     // HY2 Realm (sing-box 1.15)
     public Boolean enableRealm;
@@ -106,6 +107,7 @@ public class HysteriaBean extends AbstractBean {
         if (obfsType == null) obfsType = "salamander";
         if (geckoMinPacketSize == null) geckoMinPacketSize = 0;
         if (geckoMaxPacketSize == null) geckoMaxPacketSize = 0;
+        if (brutalDebug == null) brutalDebug = false;
 
         if (enableRealm == null) enableRealm = false;
         if (realmServerURL == null) realmServerURL = "";
@@ -120,7 +122,7 @@ public class HysteriaBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(10);
+        output.writeInt(11);
         super.serialize(output);
 
         output.writeInt(protocolVersion != null ? protocolVersion : 2);
@@ -161,6 +163,8 @@ public class HysteriaBean extends AbstractBean {
         output.writeBoolean(realmPortMapping != null ? realmPortMapping : false);
         output.writeInt(realmPortMappingTimeout != null ? realmPortMappingTimeout : 10);
         output.writeInt(realmPortMappingLifetime != null ? realmPortMappingLifetime : 600);
+        // v11
+        output.writeBoolean(brutalDebug != null ? brutalDebug : false);
     }
 
     @Override
@@ -250,6 +254,11 @@ public class HysteriaBean extends AbstractBean {
             realmPortMapping = false;
             realmPortMappingTimeout = 10;
             realmPortMappingLifetime = 600;
+        }
+        if (version >= 11) {
+            brutalDebug = input.readBoolean();
+        } else {
+            brutalDebug = false;
         }
     }
 

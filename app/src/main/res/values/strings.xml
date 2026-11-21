@@ -939,4 +939,19 @@
     <string name="idle_timeout">IDLE Timeout</string>
     <string name="urltest_tolerance">Tolerance</string>
 
+    <string name="wireguard_allowed_ips">Allowed IPs</string>
+    <string name="wireguard_allowed_ips_summary">Comma- or newline-separated destination IP ranges (default: 0.0.0.0/0, ::/0)</string>
+    <string name="brutal_debug">Brutal Debug</string>
+    <string name="brutal_debug_summary">Log Brutal congestion control status periodically</string>
+    <string name="vmess_global_padding">Global Padding</string>
+    <string name="vmess_global_padding_summary">Add padding to all packets in VMess protocol</string>
+    <string name="vmess_authenticated_length">Authenticated Length</string>
+    <string name="vmess_authenticated_length_summary">Authenticate packet length to defend against length-tampering attacks</string>
+    <string name="custom_headers">Custom Headers</string>
+    <string name="custom_headers_summary">Custom HTTP headers, one Key: Value pair per line</string>
+    <string name="client_certificate">Client Certificate</string>
+    <string name="client_certificate_summary">PEM encoded client certificate for mTLS mutual authentication</string>
+    <string name="client_key">Client Private Key</string>
+    <string name="client_key_summary">PEM encoded client private key for mTLS mutual authentication</string>
+
 </resources>

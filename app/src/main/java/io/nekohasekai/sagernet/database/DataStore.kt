@@ -245,6 +245,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var serverPinnedCertChainSha256 by profileCacheStore.string(Key.SERVER_PINNED_CERT_CHAIN_SHA256)
     var serverHysteriaBbrProfile by profileCacheStore.string(Key.SERVER_HYSTERIA_BBR_PROFILE)
     var serverHysteriaDisableChromeParrot by profileCacheStore.boolean(Key.SERVER_HYSTERIA_DISABLE_CHROME_PARROT)
+    var serverHysteriaBrutalDebug by profileCacheStore.boolean(Key.SERVER_HYSTERIA_BRUTAL_DEBUG)
     var serverHysteriaObfsType by profileCacheStore.string(Key.SERVER_HYSTERIA_OBFS_TYPE)
     var serverHysteriaRealmEnabled by profileCacheStore.boolean(Key.SERVER_HYSTERIA_REALM_ENABLED)
     var serverHysteriaRealmServerURL by profileCacheStore.string(Key.SERVER_HYSTERIA_REALM_SERVER_URL)

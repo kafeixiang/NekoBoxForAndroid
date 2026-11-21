@@ -70,6 +70,17 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
     private val xhttpExtra = pbm.add(PreferenceBinding(Type.Text, "xhttpExtra"))
     private val vlessEncryption = pbm.add(PreferenceBinding(Type.Text, "vlessEncryption"))
 
+    // VMess options
+    private val globalPadding = pbm.add(PreferenceBinding(Type.Bool, "globalPadding"))
+    private val authenticatedLength = pbm.add(PreferenceBinding(Type.Bool, "authenticatedLength"))
+
+    // TLS mTLS client cert & key
+    private val clientCertificate = pbm.add(PreferenceBinding(Type.Text, "clientCertificate"))
+    private val clientKey = pbm.add(PreferenceBinding(Type.Text, "clientKey"))
+
+    // Custom Headers
+    private val customHeaders = pbm.add(PreferenceBinding(Type.Text, "customHeaders"))
+
     // KCP
     private val mKcpSeed = pbm.add(PreferenceBinding(Type.Text, "mKcpSeed"))
     private val headerType = pbm.add(PreferenceBinding(Type.Text, "headerType"))
@@ -160,6 +171,9 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         alterId.preference.isVisible = isVmess
         encryption.preference.isVisible = isVmess || isVless
         vlessEncryption.preference.isVisible = isVless
+        globalPadding.preference.isVisible = isVmess
+        authenticatedLength.preference.isVisible = isVmess
+        (clientKey.preference as EditTextPreference).summaryProvider = PasswordSummaryProvider
         username.preference.isVisible = isHttp
         password.preference.isVisible = isHttp
 
@@ -237,6 +251,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
     private fun updateView(network: String) {
         host.preference.isVisible = false
         path.preference.isVisible = false
+        customHeaders.preference.isVisible = false
         mKcpSeed.preference.isVisible = false
         headerType.preference.isVisible = false
         kcpMtu.preference.isVisible = false
@@ -264,6 +279,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
                 path.preference.setTitle(R.string.http_path)
                 host.preference.isVisible = true
                 path.preference.isVisible = true
+                customHeaders.preference.isVisible = true
             }
 
             "ws" -> {
@@ -271,6 +287,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
                 path.preference.setTitle(R.string.ws_path)
                 host.preference.isVisible = true
                 path.preference.isVisible = true
+                customHeaders.preference.isVisible = true
                 wsCategory.isVisible = true
             }
 
@@ -284,6 +301,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
                 path.preference.setTitle(R.string.http_upgrade_path)
                 host.preference.isVisible = true
                 path.preference.isVisible = true
+                customHeaders.preference.isVisible = true
             }
 
             "xhttp" -> {
@@ -291,6 +309,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
                 path.preference.setTitle(R.string.xhttp_path)
                 host.preference.isVisible = true
                 path.preference.isVisible = true
+                customHeaders.preference.isVisible = true
                 xhttpCategory.isVisible = true
             }
         }

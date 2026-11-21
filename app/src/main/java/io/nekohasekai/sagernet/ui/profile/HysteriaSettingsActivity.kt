@@ -39,6 +39,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         DataStore.serverPinnedCertChainSha256 = pinSHA256
         DataStore.serverHysteriaBbrProfile = bbrProfile
         DataStore.serverHysteriaDisableChromeParrot = disableChromeParrot
+        DataStore.serverHysteriaBrutalDebug = brutalDebug ?: false
         DataStore.serverHysteriaObfsType = obfsType
         DataStore.serverHysteriaRealmEnabled = enableRealm ?: false
         DataStore.serverHysteriaRealmServerURL = realmServerURL ?: ""
@@ -74,6 +75,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         pinSHA256 = DataStore.serverPinnedCertChainSha256
         bbrProfile = DataStore.serverHysteriaBbrProfile
         disableChromeParrot = DataStore.serverHysteriaDisableChromeParrot
+        brutalDebug = DataStore.serverHysteriaBrutalDebug
         obfsType = DataStore.serverHysteriaObfsType
         enableRealm = DataStore.serverHysteriaRealmEnabled
         realmServerURL = DataStore.serverHysteriaRealmServerURL
@@ -160,6 +162,7 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
             findPreference<EditTextPreference>(Key.SERVER_PINNED_CERT_CHAIN_SHA256)?.isVisible = isV2
             findPreference<SimpleMenuPreference>(Key.SERVER_HYSTERIA_BBR_PROFILE)?.isVisible = isV2
             findPreference<SwitchPreference>(Key.SERVER_HYSTERIA_DISABLE_CHROME_PARROT)?.isVisible = isV2
+            findPreference<SwitchPreference>(Key.SERVER_HYSTERIA_BRUTAL_DEBUG)?.isVisible = isV2
             findPreference<SimpleMenuPreference>(Key.SERVER_HYSTERIA_OBFS_TYPE)?.isVisible = isV2
             findPreference<EditTextPreference>(Key.SERVER_HOP_INTERVAL_MAX)?.isVisible = isV2
 

@@ -98,6 +98,17 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     public Integer packetEncoding; // 1:packet 2:xudp
 
+    // --------------------------------------- VMess options
+    public Boolean globalPadding;
+    public Boolean authenticatedLength;
+
+    // --------------------------------------- TLS client cert / key
+    public String clientCertificate;
+    public String clientKey;
+
+    // --------------------------------------- Transport Custom Headers (ws/http/httpupgrade/xhttp)
+    public String customHeaders;
+
     @Override
     public void initializeDefaultValues() {
         super.initializeDefaultValues();
@@ -137,6 +148,12 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (JavaUtil.isNullOrBlank(tlsCipherSuites)) tlsCipherSuites = "";
         if (tlsHandshakeTimeout == null) tlsHandshakeTimeout = 0;
 
+        if (globalPadding == null) globalPadding = false;
+        if (authenticatedLength == null) authenticatedLength = false;
+        if (JavaUtil.isNullOrBlank(clientCertificate)) clientCertificate = "";
+        if (JavaUtil.isNullOrBlank(clientKey)) clientKey = "";
+        if (JavaUtil.isNullOrBlank(customHeaders)) customHeaders = "";
+
         if (wsMaxEarlyData == null) wsMaxEarlyData = 0;
         if (allowInsecure == null) allowInsecure = false;
         if (packetEncoding == null) packetEncoding = 0;
@@ -168,7 +185,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(12);
+        output.writeInt(13);
         super.serialize(output);
         output.writeString(uuid);
         output.writeString(encryption);
@@ -255,6 +272,13 @@ public abstract class StandardV2RayBean extends AbstractBean {
         output.writeString(tlsMaxVersion == null ? "" : tlsMaxVersion);
         output.writeString(tlsCipherSuites == null ? "" : tlsCipherSuites);
         output.writeInt(tlsHandshakeTimeout == null ? 0 : tlsHandshakeTimeout);
+
+        // v13
+        output.writeBoolean(globalPadding != null ? globalPadding : false);
+        output.writeBoolean(authenticatedLength != null ? authenticatedLength : false);
+        output.writeString(clientCertificate == null ? "" : clientCertificate);
+        output.writeString(clientKey == null ? "" : clientKey);
+        output.writeString(customHeaders == null ? "" : customHeaders);
     }
 
     @Override
@@ -402,6 +426,21 @@ public abstract class StandardV2RayBean extends AbstractBean {
             tlsMaxVersion = input.readString();
             tlsCipherSuites = input.readString();
             tlsHandshakeTimeout = input.readInt();
+        }
+
+        // v13
+        if (version >= 13) {
+            globalPadding = input.readBoolean();
+            authenticatedLength = input.readBoolean();
+            clientCertificate = input.readString();
+            clientKey = input.readString();
+            customHeaders = input.readString();
+        } else {
+            globalPadding = false;
+            authenticatedLength = false;
+            clientCertificate = "";
+            clientKey = "";
+            customHeaders = "";
         }
 
         // Note: xhttp fields are read in the switch case above when version >= 4
