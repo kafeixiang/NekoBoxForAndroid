@@ -1194,6 +1194,8 @@ object RawUpdater : GroupUpdater() {
                                 type = 1
                                 config = it.toStringPretty()
                                 name = it.getStr("tag")
+                                (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+                                (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
                             }
                         }
                 }
@@ -1214,6 +1216,8 @@ object RawUpdater : GroupUpdater() {
                                 type = 1
                                 config = it.toStringPretty()
                                 name = it.getStr("tag")
+                                (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+                                (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
                             }
                         }
                 }
@@ -1222,6 +1226,9 @@ object RawUpdater : GroupUpdater() {
                     return listOf(ConfigBean().applyDefaultValues().apply {
                         type = 1
                         config = json.toStringPretty()
+                        name = json.getStr("tag") ?: ""
+                        (json.getStr("server") ?: json.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+                        (json.getIntNya("server_port") ?: json.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
                     })
                 }
             }

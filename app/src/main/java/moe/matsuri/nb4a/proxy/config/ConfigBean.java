@@ -62,6 +62,55 @@ public class ConfigBean extends InternalBean {
         return type != null && type == 0 ? "sing-box config" : "sing-box outbound";
     }
 
+    public void parseAddressFromConfig() {
+        if (JavaUtil.isNotBlank(config)) {
+            try {
+                JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);
+                if (json != null) {
+                    if (json.has("server")) {
+                        serverAddress = json.get("server").getAsString();
+                    } else if (json.has("remote_addr")) {
+                        serverAddress = json.get("remote_addr").getAsString();
+                    }
+                    if (json.has("server_port")) {
+                        serverPort = json.get("server_port").getAsInt();
+                    } else if (json.has("port")) {
+                        serverPort = json.get("port").getAsInt();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @NotNull
+    @Override
+    public String displayAddress() {
+        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
+            parseAddressFromConfig();
+        }
+        if (JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress)) {
+            return io.nekohasekai.sagernet.ktx.NetsKt.wrapIPV6Host(serverAddress) + ":" + (serverPort != null ? serverPort : "");
+        }
+        return "";
+    }
+
+    @Override
+    public boolean canICMPing() {
+        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
+            parseAddressFromConfig();
+        }
+        return JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress);
+    }
+
+    @Override
+    public boolean canTCPing() {
+        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
+            parseAddressFromConfig();
+        }
+        return JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress) && serverPort != null && serverPort > 0;
+    }
+
     @NotNull
     @Override
     public ConfigBean clone() {

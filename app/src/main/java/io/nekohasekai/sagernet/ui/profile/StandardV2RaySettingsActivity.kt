@@ -85,10 +85,37 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
 
         tmpBean = this // copy bean
         pbm.writeToCacheAll(this)
+
+        if (!xhttpExtra.isNullOrBlank()) {
+            try {
+                val json = org.json.JSONObject(xhttpExtra)
+                DataStore.profileCacheStore.putBoolean("xhttpNoGrpcHeader", json.optBoolean("no_grpc_header", false))
+                DataStore.profileCacheStore.putBoolean("xhttpNoSseHeader", json.optBoolean("no_sse_header", false))
+                DataStore.profileCacheStore.putString("xhttpPaddingBytes", json.optString("x_padding_bytes", ""))
+            } catch (_: Exception) {
+            }
+        } else {
+            DataStore.profileCacheStore.putBoolean("xhttpNoGrpcHeader", false)
+            DataStore.profileCacheStore.putBoolean("xhttpNoSseHeader", false)
+            DataStore.profileCacheStore.putString("xhttpPaddingBytes", "")
+        }
     }
 
     override fun StandardV2RayBean.serialize() {
         pbm.fromCacheAll(this)
+
+        val noGrpc = DataStore.profileCacheStore.getBoolean("xhttpNoGrpcHeader", false)
+        val noSse = DataStore.profileCacheStore.getBoolean("xhttpNoSseHeader", false)
+        val padding = DataStore.profileCacheStore.getString("xhttpPaddingBytes")?.trim() ?: ""
+
+        try {
+            val json = if (!xhttpExtra.isNullOrBlank()) org.json.JSONObject(xhttpExtra) else org.json.JSONObject()
+            if (noGrpc) json.put("no_grpc_header", true) else json.remove("no_grpc_header")
+            if (noSse) json.put("no_sse_header", true) else json.remove("no_sse_header")
+            if (padding.isNotEmpty()) json.put("x_padding_bytes", padding) else json.remove("x_padding_bytes")
+            xhttpExtra = if (json.length() > 0) json.toString() else ""
+        } catch (_: Exception) {
+        }
     }
 
     private lateinit var securityCategory: PreferenceCategory

@@ -130,6 +130,13 @@
             app:summary="@string/route_reject_method_summary"
             app:title="@string/route_reject_method"
             app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogMessage="@string/route_tcp_prefix_dialog_message"
+            app:icon="@drawable/ic_baseline_stream_24"
+            app:key="routeTcpPrefix"
+            app:summary="@string/route_tcp_prefix_summary"
+            app:title="@string/route_tcp_prefix"
+            app:useSimpleSummaryProvider="true" />
         <io.nekohasekai.sagernet.widget.OutboundPreference
             app:icon="@drawable/ic_hardware_router"
             app:key="routeOutbound"

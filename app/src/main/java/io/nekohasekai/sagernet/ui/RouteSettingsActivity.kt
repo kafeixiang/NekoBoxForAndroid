@@ -79,6 +79,7 @@ class RouteSettingsActivity(
         DataStore.routeClient = client
         DataStore.routeNetworkIsExpensive = networkIsExpensive
         DataStore.routeNetworkIsConstrained = networkIsConstrained
+        DataStore.routeTcpPrefix = tcpPrefix
         DataStore.routeOutboundRule = outbound
         DataStore.routeOutbound = when (outbound) {
             0L -> 0
@@ -112,6 +113,7 @@ class RouteSettingsActivity(
         client = DataStore.routeClient
         networkIsExpensive = DataStore.routeNetworkIsExpensive
         networkIsConstrained = DataStore.routeNetworkIsConstrained
+        tcpPrefix = DataStore.routeTcpPrefix
         outbound = when (DataStore.routeOutbound) {
             0 -> 0L
             1 -> -1L

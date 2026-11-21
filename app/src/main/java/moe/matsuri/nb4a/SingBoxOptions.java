@@ -5210,6 +5210,8 @@ public class SingBoxOptions {
 
         public Boolean no_drop;
 
+        public String tcp_prefix;
+
     }
 
     public static class DNSRule_DefaultOptions extends DNSRule {
