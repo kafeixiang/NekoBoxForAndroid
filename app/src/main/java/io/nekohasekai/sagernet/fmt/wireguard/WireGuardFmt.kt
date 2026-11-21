@@ -69,6 +69,11 @@ fun parseWireGuardLink(url: String): WireGuardBean {
             ?: link.queryParameter("local_address"))?.let {
             localAddress = it.replace(",", "\n")
         }
+        (link.queryParameter("allowedips")
+            ?: link.queryParameter("allowed-ips")
+            ?: link.queryParameter("allowed_ips"))?.let {
+            allowedIps = it.replace(",", "\n")
+        }
         link.queryParameter("mtu")?.toIntOrNull()?.let {
             mtu = it
         }
@@ -98,6 +103,7 @@ fun WireGuardBean.toUri(): String {
     if (!peerPublicKey.isNullOrBlank()) builder.addQueryParameter("publickey", peerPublicKey)
     if (!peerPreSharedKey.isNullOrBlank()) builder.addQueryParameter("presharedkey", peerPreSharedKey)
     if (!localAddress.isNullOrBlank()) builder.addQueryParameter("address", localAddress.replace("\n", ","))
+    if (!allowedIps.isNullOrBlank()) builder.addQueryParameter("allowed_ips", allowedIps.replace("\n", ","))
     if (mtu != null && mtu != 1420) builder.addQueryParameter("mtu", mtu.toString())
     if (!reserved.isNullOrBlank()) builder.addQueryParameter("reserved", reserved)
     if (workers != null && workers > 0) builder.addQueryParameter("workers", workers.toString())
@@ -125,7 +131,8 @@ fun buildSingBoxOutboundWireguardBean(bean: WireGuardBean): SingBoxOptions.Outbo
         if (!bean.peerPreSharedKey.isNullOrBlank()) {
             pre_shared_key = bean.peerPreSharedKey.trim()
         }
-        allowed_ips = mutableListOf("0.0.0.0/0", "::/0")
+        val customAllowedIps = (bean.allowedIps ?: "").listByLineOrComma().filter { it.isNotBlank() }
+        allowed_ips = if (customAllowedIps.isNotEmpty()) customAllowedIps.toMutableList() else mutableListOf("0.0.0.0/0", "::/0")
         if (!bean.reserved.isNullOrBlank()) {
             val list = genReserved(bean.reserved)
             if (list.isNotEmpty()) {

@@ -121,6 +121,9 @@ fun parseHysteria2(url: String): HysteriaBean {
         link.queryParameter("disable_chrome_parrot")?.also {
             disableChromeParrot = it == "1" || it == "true"
         }
+        link.queryParameter("brutal_debug")?.also {
+            brutalDebug = it == "1" || it == "true"
+        }
         link.queryParameter("obfs")?.also {
             obfsType = it
         }
@@ -220,6 +223,9 @@ fun HysteriaBean.toUri(): String {
         }
         if (disableChromeParrot == true) {
             builder.addQueryParameter("disable_chrome_parrot", "1")
+        }
+        if (brutalDebug == true) {
+            builder.addQueryParameter("brutal_debug", "1")
         }
         if (obfuscation.isNotBlank()) {
             builder.addQueryParameter("obfs", if (!obfsType.isNullOrBlank()) obfsType else "salamander")
@@ -530,6 +536,9 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
             }
             if (bean.disableChromeParrot == true) {
                 disable_chrome_parrot = true
+            }
+            if (bean.brutalDebug == true) {
+                brutal_debug = true
             }
             if (bean.disableMtuDiscovery == true) {
                 disable_path_mtu_discovery = true

@@ -21,6 +21,7 @@ public class WireGuardBean extends AbstractBean {
     public Integer workers;
     public Integer persistentKeepalive;
     public Boolean systemInterface;
+    public String allowedIps;
 
     @Override
     public void initializeDefaultValues() {
@@ -34,11 +35,12 @@ public class WireGuardBean extends AbstractBean {
         if (workers == null) workers = 0;
         if (persistentKeepalive == null) persistentKeepalive = 0;
         if (systemInterface == null) systemInterface = false;
+        if (allowedIps == null) allowedIps = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(4);
+        output.writeInt(5);
         super.serialize(output);
         output.writeString(localAddress);
         output.writeString(privateKey);
@@ -50,6 +52,8 @@ public class WireGuardBean extends AbstractBean {
         output.writeInt(persistentKeepalive != null ? persistentKeepalive : 0);
         // v4
         output.writeBoolean(systemInterface != null ? systemInterface : false);
+        // v5
+        output.writeString(allowedIps != null ? allowedIps : "");
     }
 
     @Override
@@ -70,6 +74,11 @@ public class WireGuardBean extends AbstractBean {
             systemInterface = input.readBoolean();
         } else {
             systemInterface = false;
+        }
+        if (version >= 5) {
+            allowedIps = input.readString();
+        } else {
+            allowedIps = "";
         }
     }
 

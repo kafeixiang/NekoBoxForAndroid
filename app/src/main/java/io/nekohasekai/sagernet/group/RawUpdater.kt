@@ -415,6 +415,28 @@ object RawUpdater : GroupUpdater() {
                                     "cipher" -> if (bean is VMessBean && !bean.isVLESS) bean.encryption =
                                         (opt.value as? String)
 
+                                    "global-padding", "global_padding" -> if (bean is VMessBean && !bean.isVLESS) {
+                                        bean.globalPadding = opt.value == true || opt.value.toString() == "1" || opt.value.toString() == "true"
+                                    }
+
+                                    "authenticated-length", "authenticated_length" -> if (bean is VMessBean && !bean.isVLESS) {
+                                        bean.authenticatedLength = opt.value == true || opt.value.toString() == "1" || opt.value.toString() == "true"
+                                    }
+
+                                    "client-certificate", "client_certificate" -> {
+                                        bean.clientCertificate = when (val v = opt.value) {
+                                            is List<*> -> v.joinToString("\n")
+                                            else -> v.toString()
+                                        }
+                                    }
+
+                                    "client-key", "client_key" -> {
+                                        bean.clientKey = when (val v = opt.value) {
+                                            is List<*> -> v.joinToString("\n")
+                                            else -> v.toString()
+                                        }
+                                    }
+
                                     "flow" -> if (bean is VMessBean && bean.isVLESS) {
                                         (opt.value as? String)?.let {
                                             if (it.contains("xtls-rprx-vision")) {
@@ -435,9 +457,44 @@ object RawUpdater : GroupUpdater() {
                                         }
                                     }
 
-                                    "tls" -> if (bean is VMessBean) {
-                                        bean.security =
-                                            if (opt.value as? Boolean == true) "tls" else ""
+                                    "tls" -> {
+                                        if (opt.value is Boolean) {
+                                            if (bean is VMessBean) {
+                                                bean.security =
+                                                    if (opt.value as Boolean) "tls" else ""
+                                            }
+                                        } else if (opt.value is Map<*, *>) {
+                                            bean.security = "tls"
+                                            val tlsMap = opt.value as Map<*, *>
+                                            (tlsMap["server_name"] ?: tlsMap["sni"])?.let { bean.sni = it.toString() }
+                                            (tlsMap["insecure"] ?: tlsMap["skip-cert-verify"])?.let {
+                                                bean.allowInsecure = it == true || it.toString() == "true"
+                                            }
+                                            (tlsMap["alpn"])?.let { alpnVal ->
+                                                bean.alpn = when (alpnVal) {
+                                                    is List<*> -> alpnVal.joinToString("\n")
+                                                    else -> alpnVal.toString()
+                                                }
+                                            }
+                                            (tlsMap["certificate"])?.let {
+                                                bean.certificates = when (it) {
+                                                    is List<*> -> it.joinToString("\n")
+                                                    else -> it.toString()
+                                                }
+                                            }
+                                            (tlsMap["client_certificate"] ?: tlsMap["client-certificate"])?.let {
+                                                bean.clientCertificate = when (it) {
+                                                    is List<*> -> it.joinToString("\n")
+                                                    else -> it.toString()
+                                                }
+                                            }
+                                            (tlsMap["client_key"] ?: tlsMap["client-key"])?.let {
+                                                bean.clientKey = when (it) {
+                                                    is List<*> -> it.joinToString("\n")
+                                                    else -> it.toString()
+                                                }
+                                            }
+                                        }
                                     }
 
                                     "servername", "sni" -> bean.sni = opt.value?.toString()
@@ -480,6 +537,10 @@ object RawUpdater : GroupUpdater() {
                                                     when (key.toString().lowercase()) {
                                                         "host" -> {
                                                             bean.host = value?.toString()
+                                                        }
+                                                        else -> {
+                                                            val cur = bean.customHeaders ?: ""
+                                                            bean.customHeaders = if (cur.isEmpty()) "$key: $value" else "$cur\n$key: $value"
                                                         }
                                                     }
                                                 }
@@ -529,6 +590,11 @@ object RawUpdater : GroupUpdater() {
                                                         when (key.toString().lowercase()) {
                                                             "host" -> {
                                                                 bean.host = value.joinToString("\n")
+                                                            }
+                                                            else -> {
+                                                                val vStr = value.joinToString(",")
+                                                                val cur = bean.customHeaders ?: ""
+                                                                bean.customHeaders = if (cur.isEmpty()) "$key: $vStr" else "$cur\n$key: $vStr"
                                                             }
                                                         }
                                                     }
@@ -832,6 +898,9 @@ object RawUpdater : GroupUpdater() {
                                     "disable-chrome-parrot", "disable_chrome_parrot" -> bean.disableChromeParrot =
                                         opt.value.toString() == "true" || opt.value.toString() == "1"
 
+                                    "brutal-debug", "brutal_debug" -> bean.brutalDebug =
+                                        opt.value.toString() == "true" || opt.value.toString() == "1"
+
                                     "alpn" -> {
                                         val alpn = (opt.value as? (List<String>))
                                         bean.alpn = alpn?.joinToString("\n") ?: opt.value.toString()
@@ -952,6 +1021,12 @@ object RawUpdater : GroupUpdater() {
                                     }
                                     "system-interface", "system" -> {
                                         bean.systemInterface = opt.value.toString() == "true" || opt.value.toString() == "1"
+                                    }
+                                    "allowed-ips", "allowed_ips", "allowedips" -> {
+                                        bean.allowedIps = when (val v = opt.value) {
+                                            is List<*> -> v.mapNotNull { it?.toString() }.joinToString("\n")
+                                            else -> v.toString().replace(",", "\n")
+                                        }
                                     }
                                 }
                             }
@@ -1148,6 +1223,10 @@ object RawUpdater : GroupUpdater() {
             }
             (peer["Reserved"] ?: peer["reserved"] ?: iface["Reserved"] ?: iface["reserved"])?.let {
                 peerBean.reserved = it
+            }
+            val allowedIPs = peer.getAll("AllowedIPs") ?: peer.getAll("allowed_ips")
+            if (!allowedIPs.isNullOrEmpty()) {
+                peerBean.allowedIps = allowedIPs.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
             }
             beans.add(peerBean.applyDefaultValues())
         }

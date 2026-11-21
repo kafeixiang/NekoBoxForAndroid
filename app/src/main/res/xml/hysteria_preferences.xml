@@ -121,6 +121,11 @@
             app:icon="@drawable/ic_baseline_security_24"
             app:key="serverHysteriaDisableChromeParrot"
             app:title="@string/disable_chrome_parrot" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_bug_report_24"
+            app:key="serverHysteriaBrutalDebug"
+            app:title="@string/brutal_debug"
+            app:summary="@string/brutal_debug_summary" />
         <EditTextPreference
             app:key="hopInterval"
             app:title="@string/hop_interval"
