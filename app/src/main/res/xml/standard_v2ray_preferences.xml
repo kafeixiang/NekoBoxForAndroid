@@ -144,6 +144,22 @@
             app:key="xhttpMode"
             app:title="@string/xhttp_mode"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_stream_24"
+            app:key="xhttpNoGrpcHeader"
+            app:summary="@string/xhttp_no_grpc_header_summary"
+            app:title="@string/xhttp_no_grpc_header" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_stream_24"
+            app:key="xhttpNoSseHeader"
+            app:summary="@string/xhttp_no_sse_header_summary"
+            app:title="@string/xhttp_no_sse_header" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_stream_24"
+            app:key="xhttpPaddingBytes"
+            app:summary="@string/xhttp_padding_bytes_summary"
+            app:title="@string/xhttp_padding_bytes"
+            app:useSimpleSummaryProvider="true" />
         <EditTextPreference
             app:icon="@drawable/ic_action_settings"
             app:key="xhttpExtra"

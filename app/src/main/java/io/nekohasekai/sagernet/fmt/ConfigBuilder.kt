@@ -911,6 +911,14 @@ fun buildConfig(
                 if (rule.protocol.isNotBlank()) {
                     protocol = rule.protocol.listByLineOrComma()
                 }
+                if (rule.tcpPrefix.isNotBlank()) {
+                    val raw = rule.tcpPrefix.trim()
+                    tcp_prefix = if (raw.matches(Regex("^[A-Za-z0-9+/=]+$")) && raw.length % 4 == 0) {
+                        raw
+                    } else {
+                        android.util.Base64.encodeToString(raw.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+                    }
+                }
 
                 fun makeDnsRuleObj(): DNSRule_DefaultOptions {
                     return DNSRule_DefaultOptions().apply {

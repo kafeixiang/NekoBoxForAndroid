@@ -634,6 +634,12 @@
     <string name="xhttp_path">XHTTP Path</string>
     <string name="xhttp_mode">XHTTP Mode</string>
     <string name="xhttp_extra">XHTTP Extra</string>
+    <string name="xhttp_no_grpc_header">No gRPC Header</string>
+    <string name="xhttp_no_grpc_header_summary">Do not send Content-Type: application/grpc</string>
+    <string name="xhttp_no_sse_header">No SSE Header</string>
+    <string name="xhttp_no_sse_header_summary">Do not send Accept: text/event-stream</string>
+    <string name="xhttp_padding_bytes">Padding Bytes</string>
+    <string name="xhttp_padding_bytes_summary">Padding size range for packet-up/stream modes (e.g. 100-1000)</string>
     <string name="xhttp_settings">XHTTP Settings</string>
     <string name="vless_encryption">Encryption</string>
     <string name="vless_encryption_hint">mlkem768x25519plus.native.0rtt.KEY1.KEY2...</string>
@@ -812,6 +818,9 @@
     <!-- Reject Method -->
     <string name="route_reject_method">Reject Mode</string>
     <string name="route_reject_method_summary">Action behavior when reject/block matches</string>
+    <string name="route_tcp_prefix">TCP Prefix</string>
+    <string name="route_tcp_prefix_summary">Prepend custom prefix data to outbound TCP connections (anti-censorship)</string>
+    <string name="route_tcp_prefix_dialog_message">Enter plain text (e.g. fake HTTP request) or Base64 encoded string</string>
     <string name="reject_method_default">Default</string>
     <string name="reject_method_drop">Drop (Silent Blackhole)</string>
     <string name="reject_method_reply">Reply (Immediate RST/Unreachable)</string>

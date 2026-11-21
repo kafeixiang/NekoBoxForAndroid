@@ -51,6 +51,8 @@ data class RuleEntity(
     var networkIsExpensive: Boolean = false,
     @ColumnInfo(defaultValue = "0")
     var networkIsConstrained: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var tcpPrefix: String = "",
 ) : Parcelable {
 
     fun displayName(): String {
@@ -79,6 +81,7 @@ data class RuleEntity(
         if (client.isNotBlank()) summary += "client: $client\n"
         if (networkIsExpensive) summary += "[expensive net]\n"
         if (networkIsConstrained) summary += "[constrained net]\n"
+        if (tcpPrefix.isNotBlank()) summary += "tcp prefix: $tcpPrefix\n"
         if (invert) summary += "[invert]\n"
         if (packages.isNotEmpty()) summary += app.getString(
             R.string.apps_message, packages.size

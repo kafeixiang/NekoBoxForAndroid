@@ -277,6 +277,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var routeClient by profileCacheStore.string(Key.ROUTE_CLIENT)
     var routeNetworkIsExpensive by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_EXPENSIVE)
     var routeNetworkIsConstrained by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_CONSTRAINED)
+    var routeTcpPrefix by profileCacheStore.string(Key.ROUTE_TCP_PREFIX)
     var routeOutbound by profileCacheStore.stringToInt(Key.ROUTE_OUTBOUND)
     var routeOutboundRule by profileCacheStore.long(Key.ROUTE_OUTBOUND + "Long")
     var routePackages by profileCacheStore.string(Key.ROUTE_PACKAGES)

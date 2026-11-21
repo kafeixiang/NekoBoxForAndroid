@@ -188,6 +188,7 @@ object Key {
     const val ROUTE_CLIENT = "routeClient"
     const val ROUTE_NETWORK_IS_EXPENSIVE = "routeNetworkIsExpensive"
     const val ROUTE_NETWORK_IS_CONSTRAINED = "routeNetworkIsConstrained"
+    const val ROUTE_TCP_PREFIX = "routeTcpPrefix"
     const val ROUTE_OUTBOUND = "routeOutbound"
     const val ROUTE_PACKAGES = "routePackages"
 
