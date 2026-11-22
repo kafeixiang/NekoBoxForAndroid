@@ -954,4 +954,11 @@
     <string name="client_key">Client Private Key</string>
     <string name="client_key_summary">PEM encoded client private key for mTLS mutual authentication</string>
 
+    <string name="wireguard_peer_category">Peer Settings</string>
+    <string name="wireguard_interface_category">Interface Settings</string>
+    <string name="hysteria_speed_cat">Speed &amp; Congestion Control</string>
+    <string name="hysteria_quic_cat">QUIC &amp; Port Hopping</string>
+    <string name="tuic_protocol_cat">TUIC Protocol &amp; Network</string>
+    <string name="route_action_category">Outbound &amp; Rule Actions</string>
+
 </resources>

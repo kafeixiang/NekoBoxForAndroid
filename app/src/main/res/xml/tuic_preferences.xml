@@ -28,6 +28,20 @@
             app:icon="@drawable/ic_settings_password"
             app:key="serverPassword"
             app:title="@string/password" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="serverSecurityCategory"
+        app:title="@string/security_settings">
+        <EditTextPreference
+            app:icon="@drawable/ic_action_copyright"
+            app:key="serverSNI"
+            app:title="@string/sni"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_fingerprint_24"
+            app:key="serverDisableSNI"
+            app:title="@string/tuic_disable_sni" />
         <EditTextPreference
             app:icon="@drawable/ic_baseline_legend_toggle_24"
             app:key="serverALPN"
@@ -38,6 +52,15 @@
             app:key="serverCertificates"
             app:title="@string/certificates"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_notification_enhanced_encryption"
+            app:key="serverAllowInsecure"
+            app:title="@string/allow_insecure" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="tuicProtocolCategory"
+        app:title="@string/tuic_protocol_cat">
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:defaultValue="https"
             app:entries="@array/tuic_udp_relay_mode_value"
@@ -55,15 +78,6 @@
             app:title="@string/tuic_congestion_controller"
             app:useSimpleSummaryProvider="true" />
         <SwitchPreference
-            app:icon="@drawable/ic_baseline_fingerprint_24"
-            app:key="serverDisableSNI"
-            app:title="@string/tuic_disable_sni" />
-        <EditTextPreference
-            app:icon="@drawable/ic_action_copyright"
-            app:key="serverSNI"
-            app:title="@string/sni"
-            app:useSimpleSummaryProvider="true" />
-        <SwitchPreference
             app:icon="@drawable/ic_baseline_stream_24"
             app:key="serverUDPOverStream"
             app:title="@string/udp_over_stream" />
@@ -77,10 +91,6 @@
             app:icon="@drawable/baseline_flight_takeoff_24"
             app:key="serverReduceRTT"
             app:title="@string/tuic_reduce_rtt" />
-        <SwitchPreference
-            app:icon="@drawable/ic_notification_enhanced_encryption"
-            app:key="serverAllowInsecure"
-            app:title="@string/allow_insecure" />
     </PreferenceCategory>
 
 </PreferenceScreen>

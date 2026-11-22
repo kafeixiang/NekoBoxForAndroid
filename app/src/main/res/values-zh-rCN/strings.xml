@@ -865,4 +865,11 @@
     <string name="client_certificate_summary">PEM 格式的客户端证书内容（用于 mTLS 双向认证）</string>
     <string name="client_key">客户端私钥 (Client Key)</string>
     <string name="client_key_summary">PEM 格式的客户端私钥内容（用于 mTLS 双向认证）</string>
+
+    <string name="wireguard_peer_category">节点设置 (Peer)</string>
+    <string name="wireguard_interface_category">接口设置 (Interface)</string>
+    <string name="hysteria_speed_cat">速率与拥塞控制</string>
+    <string name="hysteria_quic_cat">QUIC 与端口跳跃</string>
+    <string name="tuic_protocol_cat">TUIC 协议与网络控制</string>
+    <string name="route_action_category">出站与规则动作</string>
 </resources>

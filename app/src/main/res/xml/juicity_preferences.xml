@@ -28,6 +28,11 @@
             app:icon="@drawable/ic_settings_password"
             app:key="serverPassword"
             app:title="@string/password" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="serverSecurityCategory"
+        app:title="@string/security_settings">
         <EditTextPreference
             app:icon="@drawable/ic_action_copyright"
             app:key="serverSNI"

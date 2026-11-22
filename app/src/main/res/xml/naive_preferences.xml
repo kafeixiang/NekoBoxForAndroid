@@ -53,6 +53,17 @@
             app:title="@string/extra_headers"
             app:useSimpleSummaryProvider="true" />
         <EditTextPreference
+            app:dialogMessage="@string/naive_insecure_concurrency_summary"
+            app:icon="@drawable/ic_baseline_warning_24"
+            app:key="serverInsecureConcurrency"
+            app:title="@string/naive_insecure_concurrency"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="serverSecurityCategory"
+        app:title="@string/security_settings">
+        <EditTextPreference
             app:icon="@drawable/ic_action_copyright"
             app:key="serverSNI"
             app:title="@string/sni"
@@ -61,12 +72,6 @@
             app:icon="@drawable/ic_baseline_vpn_key_24"
             app:key="serverCertificates"
             app:title="@string/certificates"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:dialogMessage="@string/naive_insecure_concurrency_summary"
-            app:icon="@drawable/ic_baseline_warning_24"
-            app:key="serverInsecureConcurrency"
-            app:title="@string/naive_insecure_concurrency"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 

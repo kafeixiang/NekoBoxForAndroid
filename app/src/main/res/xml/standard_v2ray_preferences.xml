@@ -94,38 +94,6 @@
             app:summary="@string/custom_headers_summary"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="none"
-            app:entries="@array/kcp_headers_value"
-            app:entryValues="@array/kcp_headers_value"
-            app:icon="@drawable/ic_baseline_texture_24"
-            app:key="headerType"
-            app:title="@string/kcp_header_type"
-            app:useSimpleSummaryProvider="true" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="20"
-            app:entries="@array/kcp_cwnd_multiplier_entry"
-            app:entryValues="@array/kcp_cwnd_multiplier_value"
-            app:icon="@drawable/ic_baseline_speed_24"
-            app:key="kcpCwndMultiplier"
-            app:title="@string/kcp_cwnd_multiplier"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:dialogLayout="@layout/layout_password_dialog"
-            app:icon="@drawable/ic_baseline_format_align_left_24"
-            app:key="mKcpSeed"
-            app:title="@string/kcp_seed"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:icon="@drawable/ic_baseline_tune_24"
-            app:key="kcpMtu"
-            app:title="@string/kcp_mtu"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:icon="@drawable/ic_baseline_speed_24"
-            app:key="kcpTti"
-            app:title="@string/kcp_tti"
-            app:useSimpleSummaryProvider="true" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:entries="@array/transport_layer_encryption_value"
             app:entryValues="@array/transport_layer_encryption_value"
             app:icon="@drawable/ic_baseline_layers_24"
@@ -186,6 +154,43 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        app:key="serverKcpCategory"
+        app:title="mKCP">
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_baseline_format_align_left_24"
+            app:key="mKcpSeed"
+            app:title="@string/kcp_seed"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="none"
+            app:entries="@array/kcp_headers_value"
+            app:entryValues="@array/kcp_headers_value"
+            app:icon="@drawable/ic_baseline_texture_24"
+            app:key="headerType"
+            app:title="@string/kcp_header_type"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_tune_24"
+            app:key="kcpMtu"
+            app:title="@string/kcp_mtu"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="kcpTti"
+            app:title="@string/kcp_tti"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="20"
+            app:entries="@array/kcp_cwnd_multiplier_entry"
+            app:entryValues="@array/kcp_cwnd_multiplier_value"
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="kcpCwndMultiplier"
+            app:title="@string/kcp_cwnd_multiplier"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         app:key="serverSecurityCategory"
         app:title="@string/security_settings">
         <EditTextPreference
@@ -215,6 +220,35 @@
             app:key="clientKey"
             app:title="@string/client_key"
             app:summary="@string/client_key_summary" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/tls_version_entries"
+            app:entryValues="@array/tls_version_values"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="tlsMinVersion"
+            app:title="@string/tls_min_version"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/tls_version_entries"
+            app:entryValues="@array/tls_version_values"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="tlsMaxVersion"
+            app:title="@string/tls_max_version"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_vpn_key_24"
+            app:key="tlsCipherSuites"
+            app:title="@string/tls_cipher_suites"
+            app:summary="@string/tls_cipher_suites_summary"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:defaultValue="0"
+            app:icon="@drawable/ic_baseline_shutter_speed_24"
+            app:key="tlsHandshakeTimeout"
+            app:title="@string/tls_handshake_timeout"
+            app:summary="@string/tls_handshake_timeout_summary"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             app:icon="@drawable/ic_notification_enhanced_encryption"
             app:key="allowInsecure"
@@ -256,35 +290,6 @@
             app:icon="@drawable/ic_baseline_tune_24"
             app:key="tlsSpoofMethod"
             app:title="@string/tls_spoof_method"
-            app:useSimpleSummaryProvider="true" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue=""
-            app:entries="@array/tls_version_entries"
-            app:entryValues="@array/tls_version_values"
-            app:icon="@drawable/ic_baseline_security_24"
-            app:key="tlsMinVersion"
-            app:title="@string/tls_min_version"
-            app:useSimpleSummaryProvider="true" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue=""
-            app:entries="@array/tls_version_entries"
-            app:entryValues="@array/tls_version_values"
-            app:icon="@drawable/ic_baseline_security_24"
-            app:key="tlsMaxVersion"
-            app:title="@string/tls_max_version"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:icon="@drawable/ic_baseline_vpn_key_24"
-            app:key="tlsCipherSuites"
-            app:title="@string/tls_cipher_suites"
-            app:summary="@string/tls_cipher_suites_summary"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:defaultValue="0"
-            app:icon="@drawable/ic_baseline_shutter_speed_24"
-            app:key="tlsHandshakeTimeout"
-            app:title="@string/tls_handshake_timeout"
-            app:summary="@string/tls_handshake_timeout_summary"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
