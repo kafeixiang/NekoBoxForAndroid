@@ -28,6 +28,11 @@
             app:icon="@drawable/ic_settings_password"
             app:key="serverPassword"
             app:title="@string/password" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="serverSecurityCategory"
+        app:title="@string/security_settings">
         <EditTextPreference
             app:icon="@drawable/ic_action_copyright"
             app:key="serverSNI"
@@ -38,6 +43,9 @@
             app:key="serverALPN"
             app:title="@string/alpn"
             app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="QUIC">
         <EditTextPreference
             app:icon="@drawable/ic_baseline_compare_arrows_24"
             app:key="serverCongestionController"

@@ -27,6 +27,26 @@
             app:key="serverPorts"
             app:title="@string/server_port"
             app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="0"
+            app:entries="@array/hysteria_protocol"
+            app:entryValues="@array/int_array_3"
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="serverProtocol"
+            app:title="@string/protocol"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:entries="@array/hysteria_auth_type"
+            app:entryValues="@array/int_array_3"
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="serverAuthType"
+            app:title="@string/hysteria_auth_type"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="serverPassword"
+            app:title="@string/hysteria_auth_payload" />
         <EditTextPreference
             app:dialogLayout="@layout/layout_password_dialog"
             app:icon="@drawable/ic_baseline_texture_24"
@@ -41,26 +61,11 @@
             app:key="serverHysteriaObfsType"
             app:title="@string/hysteria_obfs_type"
             app:useSimpleSummaryProvider="true" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:entries="@array/hysteria_auth_type"
-            app:entryValues="@array/int_array_3"
-            app:icon="@drawable/ic_baseline_compare_arrows_24"
-            app:key="serverAuthType"
-            app:title="@string/hysteria_auth_type"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:dialogLayout="@layout/layout_password_dialog"
-            app:icon="@drawable/ic_settings_password"
-            app:key="serverPassword"
-            app:title="@string/hysteria_auth_payload" />
-        <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="0"
-            app:entries="@array/hysteria_protocol"
-            app:entryValues="@array/int_array_3"
-            app:icon="@drawable/ic_baseline_layers_24"
-            app:key="serverProtocol"
-            app:title="@string/protocol"
-            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="serverSecurityCategory"
+        app:title="@string/security_settings">
         <EditTextPreference
             app:icon="@drawable/ic_action_copyright"
             app:key="serverSNI"
@@ -86,6 +91,11 @@
             app:key="serverAllowInsecure"
             app:summary="@string/allow_insecure_sum"
             app:title="@string/allow_insecure" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="hysteriaSpeedCategory"
+        app:title="@string/hysteria_speed_cat">
         <EditTextPreference
             app:icon="@drawable/ic_file_file_upload"
             app:key="serverUploadSpeed"
@@ -96,20 +106,6 @@
             app:key="serverDownloadSpeed"
             app:title="@string/hysteria_download_mbps"
             app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:icon="@drawable/ic_baseline_texture_24"
-            app:key="serverStreamReceiveWindow"
-            app:title="@string/hysteria_stream_receive_window"
-            app:useSimpleSummaryProvider="true" />
-        <EditTextPreference
-            app:icon="@drawable/ic_baseline_transform_24"
-            app:key="serverConnectionReceiveWindow"
-            app:title="@string/hysteria_connection_receive_window"
-            app:useSimpleSummaryProvider="true" />
-        <SwitchPreference
-            app:icon="@drawable/ic_baseline_multiple_stop_24"
-            app:key="serverDisableMtuDiscovery"
-            app:title="@string/hysteria_disable_mtu_discovery" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:entries="@array/hysteria_bbr_profile"
             app:entryValues="@array/hysteria_bbr_profile_value"
@@ -126,6 +122,25 @@
             app:key="serverHysteriaBrutalDebug"
             app:title="@string/brutal_debug"
             app:summary="@string/brutal_debug_summary" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="hysteriaQuicCategory"
+        app:title="@string/hysteria_quic_cat">
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_texture_24"
+            app:key="serverStreamReceiveWindow"
+            app:title="@string/hysteria_stream_receive_window"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_transform_24"
+            app:key="serverConnectionReceiveWindow"
+            app:title="@string/hysteria_connection_receive_window"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_multiple_stop_24"
+            app:key="serverDisableMtuDiscovery"
+            app:title="@string/hysteria_disable_mtu_discovery" />
         <EditTextPreference
             app:key="hopInterval"
             app:title="@string/hop_interval"
@@ -200,4 +215,4 @@
 
     </PreferenceCategory>
 
-</PreferenceScreen> 
+</PreferenceScreen>

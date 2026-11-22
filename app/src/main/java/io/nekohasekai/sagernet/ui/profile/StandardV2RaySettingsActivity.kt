@@ -133,6 +133,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
     private lateinit var tlsCamouflageCategory: PreferenceCategory
     private lateinit var wsCategory: PreferenceCategory
     private lateinit var xhttpCategory: PreferenceCategory
+    private lateinit var kcpCategory: PreferenceCategory
     private lateinit var echCategory: PreferenceCategory
 
     override fun PreferenceFragmentCompat.createPreferences(
@@ -146,6 +147,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         echCategory = findPreference(Key.SERVER_ECH_CATEORY)!!
         wsCategory = findPreference(Key.SERVER_WS_CATEGORY)!!
         xhttpCategory = findPreference("serverXhttpCategory")!!
+        kcpCategory = findPreference("serverKcpCategory")!!
 
 
         // vmess/vless/http/trojan
@@ -259,6 +261,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         kcpCwndMultiplier.preference.isVisible = false
         wsCategory.isVisible = false
         xhttpCategory.isVisible = false
+        kcpCategory.isVisible = false
 
         when (network) {
             "tcp" -> {
@@ -267,6 +270,7 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
             }
 
             "kcp" -> {
+                kcpCategory.isVisible = true
                 mKcpSeed.preference.isVisible = true
                 headerType.preference.isVisible = true
                 kcpMtu.preference.isVisible = true
