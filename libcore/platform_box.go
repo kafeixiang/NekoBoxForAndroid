@@ -3,6 +3,7 @@ package libcore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"libcore/procfs"
 	"log"
@@ -43,7 +44,15 @@ func (w *boxPlatformInterfaceWrapper) UsePlatformAutoDetectInterfaceControl() bo
 func (w *boxPlatformInterfaceWrapper) AutoDetectInterfaceControl(fd int) error {
 	// call protect_path
 	if !isBgProcess {
-		_ = sendFdToProtect(fd, "protect_path")
+		for attempt := 0; attempt < 2; attempt++ {
+			err := sendFdToProtect(fd, "protect_path")
+			if err == nil || errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ECONNREFUSED) {
+				return nil
+			}
+			if attempt == 1 {
+				return err
+			}
+		}
 		return nil
 	}
 	// bg process call VPNService
