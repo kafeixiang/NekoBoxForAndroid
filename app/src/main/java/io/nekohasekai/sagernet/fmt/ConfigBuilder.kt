@@ -1074,7 +1074,7 @@ fun buildConfig(
                     buildDNSServer(
                         it,
                         tag = "dns-remote",
-                        detour = null,
+                        detour = mainTag,
                         domainResolver = "dns-direct",
                     )
                 )
