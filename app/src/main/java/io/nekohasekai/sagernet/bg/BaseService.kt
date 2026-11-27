@@ -147,7 +147,7 @@ class BaseService {
             }
             try {
                 return Libcore.urlTest(
-                    data!!.proxy!!.box, DataStore.connectionTestURL, 3000
+                    data!!.proxy!!.box, DataStore.connectionTestURL, 10000
                 )
             } catch (e: Exception) {
                 error(Protocols.genFriendlyMsg(e.readableMessage))
@@ -245,7 +245,7 @@ class BaseService {
                     val result = Libcore.urlTest(
                         box,
                         DataStore.connectionTestURL,
-                        3000
+                        5000
                     )
                     result > 0
                 } ?: false
