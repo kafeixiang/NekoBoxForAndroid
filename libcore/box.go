@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kafeixiang/libneko/protect_server"
 	"github.com/kafeixiang/libneko/speedtest"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/boxapi"
@@ -95,6 +94,14 @@ type BoxInstance struct {
 }
 
 func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *BoxInstance, err error) {
+	return newSingBoxInstance(config, localTransport, false)
+}
+
+func NewSingBoxTestInstance(config string, localTransport LocalDNSTransport) (b *BoxInstance, err error) {
+	return newSingBoxInstance(config, localTransport, true)
+}
+
+func newSingBoxInstance(config string, localTransport LocalDNSTransport, forTest bool) (b *BoxInstance, err error) {
 	defer device.DeferPanicToError("NewSingBoxInstance", func(err_ error) { err = err_ })
 
 	// create box context
@@ -114,11 +121,18 @@ func NewSingBoxInstance(config string, localTransport LocalDNSTransport) (b *Box
 		return nil, fmt.Errorf("decode config: %v", err)
 	}
 
+	// Avoid opening cache.db (bbolt exclusive flock) for temporary urlTest instances,
+	// which would contend with concurrent tests or the running :bg VPN service.
+	var platformLogWriter = boxPlatformLogWriter
+	if forTest {
+		platformLogWriter = nil
+	}
+
 	// create box
 	instance, err := box.New(box.Options{
 		Options:           options,
 		Context:           ctx,
-		PlatformLogWriter: boxPlatformLogWriter,
+		PlatformLogWriter: platformLogWriter,
 	})
 	if err != nil {
 		cancel()
@@ -270,12 +284,16 @@ var protectCloser io.Closer
 
 func goServeProtect(start bool) {
 	if protectCloser != nil {
-		protectCloser.Close()
+		_ = protectCloser.Close()
 		protectCloser = nil
 	}
 	if start {
-		protectCloser = protect_server.ServeProtect("protect_path", false, 0, func(fd int) {
-			intfBox.AutoDetectInterfaceControl(int32(fd))
+		var err error
+		protectCloser, err = serveProtect("protect_path", func(fd int) error {
+			return intfBox.AutoDetectInterfaceControl(int32(fd))
 		})
+		if err != nil {
+			log.Println("serveProtect error:", err)
+		}
 	}
 }
