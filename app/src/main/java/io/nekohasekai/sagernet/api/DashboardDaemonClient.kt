@@ -38,12 +38,22 @@ data class TailscaleEndpointStatus(
     val self: TailscalePeer? = null,
     val exitNode: TailscalePeer? = null,
     val peers: List<TailscalePeer> = emptyList(),
+    val keyAuth: Boolean = false,
     val unreadFileCount: Int = 0,
     val waitingFileCount: Int = 0,
     val receivingFileCount: Int = 0,
 ) {
     val exitNodes: List<TailscalePeer>
         get() = peers.filter { it.exitNodeOption || it.exitNode }
+
+    val canLogout: Boolean
+        get() = !keyAuth && backendState.equals("Running", ignoreCase = true)
+
+    val canReauthenticate: Boolean
+        get() = !keyAuth && (
+            backendState.equals("Running", ignoreCase = true) ||
+                (backendState.equals("NeedsLogin", ignoreCase = true) && authUrl.isEmpty())
+            )
 }
 
 data class TailscalePeer(
@@ -1441,6 +1451,24 @@ object DashboardDaemonClient {
         }
     }
 
+    suspend fun tailscaleReauthenticate(tag: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val port = DataStore.nativeDashboardPort
+            val url = "http://127.0.0.1:$port/daemon.StartedService/TailscaleReauthenticate"
+            val frame = DaemonProto.buildTailscaleReauthenticateRequest(tag)
+            val request = Request.Builder()
+                .url(url)
+                .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+                .header("Content-Type", "application/grpc-web")
+                .header("X-Grpc-Web", "1")
+                .build()
+            shortHttpClient.newCall(request).execute().use { it.isSuccessful }
+        } catch (e: Exception) {
+            Logs.e("Failed to reauthenticate tailscale", e)
+            false
+        }
+    }
+
     fun parseTailscaleStatusUpdate(bytes: ByteArray): List<TailscaleEndpointStatus> {
         val reader = ProtoWireReader(bytes)
         val endpoints = mutableListOf<TailscaleEndpointStatus>()
@@ -1466,6 +1494,7 @@ object DashboardDaemonClient {
         var selfPeer: TailscalePeer? = null
         var exitNode: TailscalePeer? = null
         val peers = mutableListOf<TailscalePeer>()
+        var keyAuth = false
         var unreadFileCount = 0
         var waitingFileCount = 0
         var receivingFileCount = 0
@@ -1493,6 +1522,7 @@ object DashboardDaemonClient {
                     }
                 } else reader.skip(wire)
                 9 -> if (wire == 2) exitNode = parsePeer(reader.readBytes()) else reader.skip(wire)
+                10 -> if (wire == 0) keyAuth = reader.readVarint() != 0L else reader.skip(wire)
                 12 -> if (wire == 0) waitingFileCount = reader.readVarint().toInt() else reader.skip(wire)
                 13 -> if (wire == 0) receivingFileCount = reader.readVarint().toInt() else reader.skip(wire)
                 14 -> if (wire == 0) unreadFileCount = reader.readVarint().toInt() else reader.skip(wire)
@@ -1509,6 +1539,7 @@ object DashboardDaemonClient {
             self = selfPeer,
             exitNode = exitNode,
             peers = peers,
+            keyAuth = keyAuth,
             unreadFileCount = unreadFileCount,
             waitingFileCount = waitingFileCount,
             receivingFileCount = receivingFileCount,

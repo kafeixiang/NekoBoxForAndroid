@@ -193,6 +193,9 @@ object DaemonProto {
     /** TailscaleLogoutRequest { string endpointTag = 1; } */
     fun buildTailscaleLogoutRequest(tag: String): ByteArray = buildStringFieldRequest(1, tag)
 
+    /** TailscaleReauthenticateRequest { string endpointTag = 1; } */
+    fun buildTailscaleReauthenticateRequest(tag: String): ByteArray = buildStringFieldRequest(1, tag)
+
     /** ClashModeStatus { repeated string modeList = 1; string currentMode = 2; } */
     fun parseClashModeStatus(bytes: ByteArray): ClashModeStatusPayload {
         val reader = ProtoWireReader(bytes)
