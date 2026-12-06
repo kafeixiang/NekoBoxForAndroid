@@ -889,6 +889,7 @@
     <string name="tailscale_current_exit_node">出口节点: %1$s</string>
     <string name="tailscale_change_exit_node">切换出口节点</string>
     <string name="tailscale_logout">登出 Tailscale</string>
+    <string name="tailscale_reauthenticate">重新认证</string>
     <string name="tailscale_peers_count">Tailscale 局域网设备 (%1$d)</string>
     <string name="tailscale_no_peers">暂无对等设备</string>
     <string name="tailscale_exit_node_none">无 (直连)</string>

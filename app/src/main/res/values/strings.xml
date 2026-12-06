@@ -977,6 +977,7 @@
     <string name="tailscale_current_exit_node">Exit Node: %1$s</string>
     <string name="tailscale_change_exit_node">Change Exit Node</string>
     <string name="tailscale_logout">Log out of Tailscale</string>
+    <string name="tailscale_reauthenticate">Reauthenticate</string>
     <string name="tailscale_peers_count">Tailscale Peers (%1$d)</string>
     <string name="tailscale_no_peers">No peers found</string>
     <string name="tailscale_exit_node_none">None (Direct)</string>

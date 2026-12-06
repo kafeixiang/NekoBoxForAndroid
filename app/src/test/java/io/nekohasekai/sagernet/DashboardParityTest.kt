@@ -4,6 +4,8 @@ import io.nekohasekai.sagernet.api.ConnectionItem
 import io.nekohasekai.sagernet.api.DaemonConnectionEventType
 import io.nekohasekai.sagernet.api.DaemonConnectionTracker
 import io.nekohasekai.sagernet.api.DaemonProto
+import io.nekohasekai.sagernet.api.DashboardDaemonClient
+import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
 import io.nekohasekai.sagernet.ui.ConnectionField
 import io.nekohasekai.sagernet.ui.createRouteDraft
 import moe.matsuri.nb4a.SingBoxOptions
@@ -231,5 +233,37 @@ class DashboardParityTest {
             clash_mode = "direct"
         }
         assertFalse(dnsRule.checkEmpty())
+    }
+
+    @Test
+    fun tailscaleReauthenticate_protoAndVisibilityRulesMatchHusi() {
+        val frame = DaemonProto.buildTailscaleReauthenticateRequest("ts-ep")
+        assertEquals(0.toByte(), frame[0])
+        val payload = frame.copyOfRange(5, frame.size)
+        // field 1, wire type 2 => 0x0A, len=5, "ts-ep"
+        assertEquals(0x0A.toByte(), payload[0])
+        assertEquals(5.toByte(), payload[1])
+        assertEquals("ts-ep", String(payload, 2, 5, Charsets.UTF_8))
+
+        val epOut = ByteArrayOutputStream()
+        writeString(epOut, 1, "ts-ep")
+        writeString(epOut, 2, "NeedsLogin")
+        writeInt(epOut, 10, 0L) // keyAuth = false
+        val updateOut = ByteArrayOutputStream()
+        writeBytes(updateOut, 1, epOut.toByteArray())
+        val parsed = DashboardDaemonClient.parseTailscaleStatusUpdate(updateOut.toByteArray()).single()
+        assertFalse(parsed.keyAuth)
+        assertTrue(parsed.canReauthenticate)
+        assertFalse(parsed.canLogout)
+
+        // NeedsLogin with authUrl present -> no reauthenticate button (authUrl buttons shown instead)
+        assertFalse(parsed.copy(authUrl = "https://login.tailscale.com/a/123").canReauthenticate)
+        // keyAuth = true -> neither reauthenticate nor logout
+        assertFalse(parsed.copy(keyAuth = true).canReauthenticate)
+        assertFalse(TailscaleEndpointStatus(backendState = "Running", keyAuth = true).canReauthenticate)
+        assertFalse(TailscaleEndpointStatus(backendState = "Running", keyAuth = true).canLogout)
+        // Running + interactive auth -> both reauthenticate and logout
+        assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canReauthenticate)
+        assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canLogout)
     }
 }

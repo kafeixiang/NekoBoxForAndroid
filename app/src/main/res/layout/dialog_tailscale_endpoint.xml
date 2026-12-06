@@ -268,13 +268,23 @@
 
                 </LinearLayout>
 
+                <!-- 重新认证按钮 -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnReauthenticateTailscale"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/tailscale_reauthenticate"
+                    android:visibility="gone" />
+
                 <!-- 登出按钮 -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLogoutTailscale"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/tailscale_logout"
                     android:textColor="@color/material_red_500"
                     app:strokeColor="@color/material_red_500" />

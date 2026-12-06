@@ -133,19 +133,44 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
             binding.layoutAuthArea.visibility = View.GONE
         }
 
-        // Logout
-        binding.btnLogoutTailscale.setOnClickListener {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.tailscale_logout_confirm_title)
-                .setMessage(R.string.tailscale_logout_confirm)
-                .setPositiveButton(R.string.tailscale_logout) { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        DashboardDaemonClient.tailscaleLogout(ep.tag)
-                        dismissAllowingStateLoss()
+        // Reauthenticate
+        if (ep.canReauthenticate) {
+            binding.btnReauthenticateTailscale.visibility = View.VISIBLE
+            binding.btnReauthenticateTailscale.isEnabled = true
+            binding.btnReauthenticateTailscale.setOnClickListener {
+                binding.btnReauthenticateTailscale.isEnabled = false
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val ok = DashboardDaemonClient.tailscaleReauthenticate(ep.tag)
+                    if (_binding != null) {
+                        binding.btnReauthenticateTailscale.isEnabled = true
+                        if (!ok) {
+                            Snackbar.make(binding.root, R.string.error_title, Snackbar.LENGTH_SHORT).show()
+                        }
                     }
                 }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
+            }
+        } else {
+            binding.btnReauthenticateTailscale.visibility = View.GONE
+        }
+
+        // Logout
+        if (ep.canLogout) {
+            binding.btnLogoutTailscale.visibility = View.VISIBLE
+            binding.btnLogoutTailscale.setOnClickListener {
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.tailscale_logout_confirm_title)
+                    .setMessage(R.string.tailscale_logout_confirm)
+                    .setPositiveButton(R.string.tailscale_logout) { _, _ ->
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            DashboardDaemonClient.tailscaleLogout(ep.tag)
+                            dismissAllowingStateLoss()
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        } else {
+            binding.btnLogoutTailscale.visibility = View.GONE
         }
 
         // Peers
