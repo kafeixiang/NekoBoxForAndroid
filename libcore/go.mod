@@ -12,13 +12,13 @@ require (
 	github.com/sagernet/sing-box v1.0.0 // replaced
 	github.com/sagernet/sing-tun v0.9.7-0.20261028024126-5b0a1a7a394e
 	github.com/ulikunitz/xz v0.5.15
-	golang.org/x/mobile v0.0.0-20231108233038-35478a0c49da
 	golang.org/x/sys v0.49.0
 )
 
 require (
 	github.com/exclavenetwork/sing-juicity v0.3.1
 	github.com/exclavenetwork/sing-shadowquic v0.0.0-20261025201941-b0544c564b00
+	github.com/sagernet/gomobile v0.1.13
 	github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
 	github.com/stretchr/testify v1.12.1
