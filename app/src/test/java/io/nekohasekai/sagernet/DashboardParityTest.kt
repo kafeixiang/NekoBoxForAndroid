@@ -6,8 +6,17 @@ import io.nekohasekai.sagernet.api.DaemonConnectionTracker
 import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
+import io.nekohasekai.sagernet.database.ProxyEntity
+import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.isLocalTcpPortAvailable
+import io.nekohasekai.sagernet.fmt.mieru.MieruBean
 import io.nekohasekai.sagernet.fmt.pickAvailableLocalTcpPort
+import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
+import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
+import io.nekohasekai.sagernet.fmt.shadowsocksr.ShadowsocksRBean
+import io.nekohasekai.sagernet.fmt.snell.SnellBean
+import io.nekohasekai.sagernet.fmt.trusttunnel.TrustTunnelBean
+import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import io.nekohasekai.sagernet.ui.ConnectionField
@@ -292,5 +301,94 @@ class DashboardParityTest {
             assertTrue(excludedFallback != busyPort)
             assertTrue(excludedFallback != fallback)
         }
+    }
+
+    @Test
+    fun proxyEntityDisplayType_includesConfiguredTransportAndSecurity() {
+        val vlessWsTls = ProxyEntity(
+            type = ProxyEntity.TYPE_VMESS,
+            vmessBean = VMessBean().apply {
+                alterId = -1
+                type = "ws"
+                security = "tls"
+            },
+        )
+        assertEquals("VLESS", vlessWsTls.displayType())
+        assertEquals("VLESS/WS/TLS", vlessWsTls.displayDetailedType())
+
+        val vlessRealityVision = ProxyEntity(
+            type = ProxyEntity.TYPE_VMESS,
+            vmessBean = VMessBean().apply {
+                alterId = -1
+                type = "tcp"
+                security = "tls"
+                realityPubKey = "pubkey123"
+                encryption = "xtls-rprx-vision"
+            },
+        )
+        assertEquals("VLESS/TCP/REALITY/Vision", vlessRealityVision.displayDetailedType())
+
+        val vlessXhttp = ProxyEntity(
+            type = ProxyEntity.TYPE_VMESS,
+            vmessBean = VMessBean().apply {
+                alterId = -1
+                type = "xhttp"
+                xhttpMode = "stream-up"
+                security = "tls"
+            },
+        )
+        assertEquals("VLESS/XHTTP(stream-up)/TLS", vlessXhttp.displayDetailedType())
+
+        val ssr = ProxyEntity(
+            type = ProxyEntity.TYPE_SSR,
+            ssrBean = ShadowsocksRBean().apply {
+                method = "aes-256-cfb"
+                protocol = "auth_aes128_md5"
+                obfs = "tls1.2_ticket_auth"
+            },
+        )
+        assertEquals("ShadowsocksR", ssr.displayType())
+        assertEquals("ShadowsocksR/TLS", ssr.displayDetailedType())
+
+        val ss = ProxyEntity(
+            type = ProxyEntity.TYPE_SS,
+            ssBean = ShadowsocksBean().apply {
+                method = "2022-blake3-aes-128-gcm"
+                plugin = "shadow-tls;host=example.com"
+                sUoT = true
+            },
+        )
+        assertEquals("Shadowsocks", ss.displayType())
+        assertEquals("Shadowsocks/ShadowTLS/UoT", ss.displayDetailedType())
+
+        val mieru = ProxyEntity(
+            type = ProxyEntity.TYPE_MIERU,
+            mieruBean = MieruBean().apply { protocol = "udp" },
+        )
+        assertEquals("Mieru/UDP", mieru.displayDetailedType())
+
+        val snell = ProxyEntity(
+            type = ProxyEntity.TYPE_SNELL,
+            snellBean = SnellBean().apply { version = 6; obfsMode = "tls"; network = "udp" },
+        )
+        assertEquals("Snell v6/TLS/UDP", snell.displayDetailedType())
+
+        val tt = ProxyEntity(
+            type = ProxyEntity.TYPE_TRUST_TUNNEL,
+            trustTunnelBean = TrustTunnelBean().apply { quic = true },
+        )
+        assertEquals("TrustTunnel/QUIC", tt.displayDetailedType())
+
+        val sq = ProxyEntity(
+            type = ProxyEntity.TYPE_SHADOWQUIC,
+            shadowquicBean = ShadowQUICBean().apply { congestionControl = "bbr"; udpOverStream = true },
+        )
+        assertEquals("ShadowQUIC/QUIC/BBR/UoS", sq.displayDetailedType())
+
+        val hy2 = ProxyEntity(
+            type = ProxyEntity.TYPE_HYSTERIA,
+            hysteriaBean = HysteriaBean().apply { protocolVersion = 2; obfuscation = "secret"; enableRealm = true },
+        )
+        assertEquals("Hysteria2/UDP/Obfs/Realm", hy2.displayDetailedType())
     }
 }
