@@ -1,6 +1,6 @@
 #!/bin/bash
 
-source ./env_java.sh || true
+[ -f ./env_java.sh ] && source ./env_java.sh
 source ../buildScript/init/env_ndk.sh
 
 BUILD=".build"
@@ -11,8 +11,10 @@ rm -rf $BUILD/android \
   $BUILD/javac-output \
   $BUILD/src
 
-if [ -z "$GOPATH" ]; then
+GOBIN=$(go env GOBIN)
+if [ -z "$GOBIN" ]; then
   GOPATH=$(go env GOPATH)
+  GOBIN="${GOPATH%%:*}/bin"
 fi
 
 sb_dir=""
@@ -38,7 +40,7 @@ else
   box_version="unknown"
 fi
 
-export GOBIND=gobind-matsuri
+export PATH="$GOBIN:$PATH"
 export CGO_CFLAGS_ALLOW=".*"
 export CGO_CPPFLAGS_ALLOW=".*"
 export CGO_CXXFLAGS_ALLOW=".*"
@@ -56,7 +58,7 @@ for target in "${TARGETS[@]}"; do
   echo ">> [$(date +'%T')] Building $target -> $out_aar..."
   free -h 2>/dev/null || true
   df -h / /mnt 2>/dev/null || true
-  "$GOPATH"/bin/gomobile-matsuri bind -v -target "$target" -androidapi 24 -cache "$(realpath $BUILD)" -trimpath -ldflags="-s -w -X 'github.com/sagernet/sing-box/constant.Version=${box_version}'" -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_openvpn,with_openconnect,with_tailscale,with_acme,with_naive_outbound' -o "$out_aar" . || exit 1
+  gomobile bind -v -target "$target" -androidapi 24 -trimpath -ldflags="-s -w -X 'github.com/sagernet/sing-box/constant.Version=${box_version}'" -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_openvpn,with_openconnect,with_tailscale,with_acme,with_naive_outbound' -o "$out_aar" . || exit 1
   rm -f "$BUILD/libcore-${arch}-sources.jar" libcore-sources.jar 2>/dev/null || true
   AARS+=("$out_aar")
 done
