@@ -18,21 +18,24 @@ fun parseTrustTunnel(link: String): TrustTunnelBean {
         allowInsecure = url.skipVerification
         certificates = if (url.certificate.size > 0) certificateChainToPem(url.certificate) else ""
         quic = url.http3
+        utlsFingerprint = url.tlsProfile.toUtlsFingerprint()
         name = url.name
     }
 }
 
 fun TrustTunnelBean.toUri(): String {
+    val host = sni?.takeIf { it.isNotBlank() } ?: serverAddress
     return TrustTunnelLink(
-        hostname = sni.ifEmpty { serverAddress },
+        hostname = host,
         addresses = listOf(joinAddress(serverAddress, serverPort)),
-        customSni = sni,
-        username = username,
-        password = password,
-        skipVerification = allowInsecure,
-        certificate = certificates.takeIf { it.isNotBlank() }?.let(::pemToCertificateChain) ?: ByteString.EMPTY,
-        http3 = quic,
-        name = name,
+        customSni = sni ?: "",
+        username = username ?: "",
+        password = password ?: "",
+        skipVerification = allowInsecure == true,
+        certificate = certificates?.takeIf { it.isNotBlank() }?.let(::pemToCertificateChain) ?: ByteString.EMPTY,
+        http3 = quic == true,
+        tlsProfile = utlsFingerprint?.toTlsProfile(),
+        name = name ?: "",
     ).build()
 }
 
@@ -63,6 +66,33 @@ fun buildSingBoxOutboundTrustTunnelBean(bean: TrustTunnelBean): Outbound_TrustTu
             if (!bean.certificates.isNullOrBlank()) {
                 certificate = bean.certificates
             }
+            if (!bean.utlsFingerprint.isNullOrBlank()) {
+                utls = SingBoxOptions.OutboundUTLSOptions().apply {
+                    enabled = true
+                    fingerprint = bean.utlsFingerprint
+                }
+            }
         }
     }
+}
+
+private const val FINGERPRINT_CHROME = "chrome"
+private const val FINGERPRINT_SAFARI = "safari"
+private const val FINGERPRINT_FIREFOX = "firefox"
+private const val FINGERPRINT_ANDROID = "android"
+
+private fun TrustTunnelTlsProfile?.toUtlsFingerprint(): String = when (this) {
+    TrustTunnelTlsProfile.CHROME, TrustTunnelTlsProfile.CHROME_CANARY -> FINGERPRINT_CHROME
+    TrustTunnelTlsProfile.SAFARI -> FINGERPRINT_SAFARI
+    TrustTunnelTlsProfile.FIREFOX -> FINGERPRINT_FIREFOX
+    TrustTunnelTlsProfile.OKHTTP -> FINGERPRINT_ANDROID
+    TrustTunnelTlsProfile.OPENSSL, TrustTunnelTlsProfile.BORINGSSL, null -> ""
+}
+
+private fun String.toTlsProfile(): TrustTunnelTlsProfile? = when (this) {
+    FINGERPRINT_CHROME -> TrustTunnelTlsProfile.CHROME
+    FINGERPRINT_SAFARI -> TrustTunnelTlsProfile.SAFARI
+    FINGERPRINT_FIREFOX -> TrustTunnelTlsProfile.FIREFOX
+    FINGERPRINT_ANDROID -> TrustTunnelTlsProfile.OKHTTP
+    else -> null
 }
