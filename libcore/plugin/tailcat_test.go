@@ -37,7 +37,7 @@ import (
 	"libcore/plugin"
 )
 
-func generateSelfSignedCert(t *testing.T, domain string) (certPath, keyPath string, certRaw []byte) {
+func generateTailcatSelfSignedCert(t *testing.T, domain string) (certPath, keyPath string, certRaw []byte) {
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("failed to generate ecdsa key: %v", err)
@@ -104,7 +104,7 @@ func TestTailcatLiveE2E(t *testing.T) {
 	stunPort := reservePort(t, "udp")
 	mixedPort := reservePort(t, "tcp")
 
-	certPath, keyPath, certDer := generateSelfSignedCert(t, "localhost")
+	certPath, keyPath, certDer := generateTailcatSelfSignedCert(t, "localhost")
 	certHash := sha256.Sum256(certDer)
 	certName := "sha256-raw:" + hex.EncodeToString(certHash[:])
 
