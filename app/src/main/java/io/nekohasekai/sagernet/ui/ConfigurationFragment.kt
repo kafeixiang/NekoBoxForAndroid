@@ -1712,7 +1712,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 val lower = name.lowercase()
                 configurationIdList.addAll(configurationList.filter {
                     it.value.displayName().lowercase().contains(lower) ||
-                            it.value.displayType().lowercase().contains(lower) ||
+                            it.value.displayDetailedType().lowercase().contains(lower) ||
                             it.value.displayAddress().lowercase().contains(lower)
                 }.keys)
                 notifyDataSetChanged()
@@ -2120,7 +2120,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 entity = proxyEntity
 
                 profileName.text = proxyEntity.displayName()
-                profileType.text = proxyEntity.displayType()
+                profileType.text = proxyEntity.displayDetailedType()
                 profileType.setTextColor(requireContext().getProtocolColor(proxyEntity.type))
 
                 var rx = proxyEntity.rx

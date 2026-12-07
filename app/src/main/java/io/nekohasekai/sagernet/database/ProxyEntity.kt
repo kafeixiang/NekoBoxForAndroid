@@ -284,6 +284,194 @@ data class ProxyEntity(
         else -> "Undefined type $type"
     }
 
+    /**
+     * Rich, concise protocol summary for UI cards (e.g. "VLESS/WS/TLS",
+     * "VLESS/TCP/REALITY/Vision", "Hysteria2/UDP/Obfs", "Shadowsocks/ShadowTLS"),
+     * keeping [displayType] clean for deduplication.
+     */
+    fun displayDetailedType(): String = when (type) {
+        TYPE_VMESS -> formatV2RayDetailedType(if (vmessBean?.isVLESS == true) "VLESS" else "VMess", vmessBean)
+        TYPE_TROJAN -> formatV2RayDetailedType("Trojan", trojanBean)
+        TYPE_TROJAN_GO -> formatTrojanGoDetailedType(trojanGoBean)
+        TYPE_SS -> formatShadowsocksDetailedType(ssBean)
+        TYPE_SSR -> formatShadowsocksRDetailedType(ssrBean)
+        TYPE_HYSTERIA -> formatHysteriaDetailedType(hysteriaBean)
+        TYPE_TUIC -> formatTuicDetailedType(tuicBean)
+        TYPE_SOCKS -> joinTypeParts(
+            socksBean?.protocolName() ?: "SOCKS",
+            if (socksBean?.sUoT == true) "UoT" else null,
+        )
+        TYPE_HTTP -> if (httpBean?.isTLS() == true) "HTTPS" else "HTTP"
+        TYPE_NAIVE -> joinTypeParts(
+            "Naïve",
+            naiveBean?.proto?.takeIf { it.isNotBlank() }?.uppercase() ?: "HTTPS",
+            if (naiveBean?.sUoT == true) "UoT" else null,
+        )
+        TYPE_MIERU -> joinTypeParts(
+            "Mieru",
+            mieruBean?.protocol?.takeIf { it.isNotBlank() }?.uppercase() ?: "TCP",
+        )
+        TYPE_TRUST_TUNNEL -> joinTypeParts(
+            "TrustTunnel",
+            if (trustTunnelBean?.quic == true) "QUIC" else "H2",
+        )
+        TYPE_SHADOWQUIC -> joinTypeParts(
+            if (shadowquicBean?.sunnyQuic == true) "SunnyQUIC" else "ShadowQUIC",
+            "QUIC",
+            shadowquicBean?.congestionControl?.takeIf { it.isNotBlank() }?.uppercase(),
+            if (shadowquicBean?.udpOverStream == true) "UoS" else null,
+        )
+        TYPE_ANYTLS -> joinTypeParts(
+            "AnyTLS",
+            when {
+                !anyTLSBean?.realityPubKey.isNullOrBlank() -> "REALITY"
+                !anyTLSBean?.echConfig.isNullOrBlank() -> "TLS+ECH"
+                else -> "TLS"
+            },
+        )
+        TYPE_SHADOWTLS -> joinTypeParts(
+            "ShadowTLS",
+            shadowTLSBean?.version?.takeIf { it > 0 }?.let { "v$it" },
+        )
+        TYPE_SNELL -> {
+            val base = snellBean?.version?.takeIf { it > 0 }?.let { "Snell v$it" } ?: "Snell"
+            joinTypeParts(
+                base,
+                snellBean?.obfsMode?.takeIf { it.isNotBlank() && !it.equals("none", ignoreCase = true) && !it.equals("off", ignoreCase = true) }?.uppercase(),
+                snellBean?.network?.takeIf { it.isNotBlank() }?.uppercase(),
+            )
+        }
+        TYPE_OPENVPN -> joinTypeParts(
+            "OpenVPN",
+            openvpnBean?.network?.takeIf { it.isNotBlank() }?.uppercase(),
+        )
+        TYPE_WG -> "WireGuard/UDP"
+        TYPE_JUICITY -> "Juicity/QUIC"
+        TYPE_MASQUE -> "MASQUE/QUIC"
+        TYPE_SSH -> "SSH/TCP"
+        TYPE_CHAIN -> {
+            val count = chainBean?.proxies?.size ?: 0
+            if (count > 0) "$chainName ($count)" else chainName
+        }
+        else -> displayType()
+    }
+
+    private fun joinTypeParts(base: String, vararg parts: String?): String {
+        val extras = parts.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+        return if (extras.isEmpty()) base else "$base/${extras.joinToString("/")}"
+    }
+
+    private fun formatV2RayDetailedType(base: String, bean: StandardV2RayBean?): String {
+        if (bean == null) return base
+        val transport = when (bean.type?.trim()?.lowercase()) {
+            "ws" -> "WS"
+            "grpc" -> "gRPC"
+            "http", "h2" -> "H2"
+            "kcp", "mkcp" -> "mKCP"
+            "quic" -> "QUIC"
+            "xhttp", "splithttp" -> {
+                val mode = bean.xhttpMode?.trim()?.lowercase()
+                if (!mode.isNullOrEmpty() && mode != "auto") "XHTTP($mode)" else "XHTTP"
+            }
+            "httpupgrade" -> "HTTPUpgrade"
+            "tcp", "", null -> "TCP"
+            else -> bean.type.trim().uppercase()
+        }
+        val security = when {
+            !bean.realityPubKey.isNullOrBlank() -> "REALITY"
+            bean.security.equals("tls", ignoreCase = true) -> if (bean.enableECH == true) "TLS+ECH" else "TLS"
+            bean is VMessBean && bean.isVLESS && !bean.vlessEncryption.isNullOrBlank() && !bean.vlessEncryption.equals("none", ignoreCase = true) -> "Enc"
+            else -> null
+        }
+        val flow = if (bean is VMessBean && bean.isVLESS) {
+            when (bean.encryption?.trim()?.lowercase()) {
+                "xtls-rprx-vision-udp443" -> "Vision+UDP443"
+                "xtls-rprx-vision" -> "Vision"
+                "", "none", null -> null
+                else -> bean.encryption.trim()
+            }
+        } else {
+            null
+        }
+        val packet = when (bean.packetEncoding) {
+            1 -> "UDP"
+            2 -> "XUDP"
+            else -> null
+        }
+        val mux = if (bean.enableMux == true) "Mux" else null
+        return joinTypeParts(base, transport, security, flow, packet, mux)
+    }
+
+    private fun formatShadowsocksDetailedType(bean: ShadowsocksBean?): String {
+        if (bean == null) return "Shadowsocks"
+        val pluginName = bean.plugin?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            when (it.lowercase()) {
+                "obfs-local", "simple-obfs" -> "Obfs"
+                "v2ray-plugin" -> "V2Ray"
+                "shadow-tls" -> "ShadowTLS"
+                else -> it
+            }
+        }
+        return joinTypeParts(
+            "Shadowsocks",
+            pluginName,
+            if (bean.sUoT == true) "UoT" else null,
+            if (bean.enableMux == true) "Mux" else null,
+        )
+    }
+
+    private fun formatShadowsocksRDetailedType(bean: ShadowsocksRBean?): String {
+        if (bean == null) return "ShadowsocksR"
+        val obfs = bean.obfs?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it != "plain" }?.let {
+            when {
+                it.startsWith("tls") -> "TLS"
+                it.startsWith("http") -> "HTTP"
+                else -> it
+            }
+        }
+        return joinTypeParts("ShadowsocksR", obfs)
+    }
+
+    private fun formatTrojanGoDetailedType(bean: TrojanGoBean?): String {
+        if (bean == null) return "Trojan-Go"
+        val transport = when (bean.type?.trim()?.lowercase()) {
+            "ws" -> "WS"
+            "original", "", null -> "TCP"
+            else -> bean.type.trim().uppercase()
+        }
+        return joinTypeParts(
+            "Trojan-Go",
+            transport,
+            if (bean.mux == true) "Mux" else null,
+        )
+    }
+
+    private fun formatHysteriaDetailedType(bean: HysteriaBean?): String {
+        if (bean == null) return "Hysteria"
+        val version = bean.protocolVersion ?: 2
+        val base = "Hysteria$version"
+        if (version == 1) {
+            val proto = when (bean.protocol) {
+                HysteriaBean.PROTOCOL_FAKETCP -> "FakeTCP"
+                HysteriaBean.PROTOCOL_WECHAT_VIDEO -> "WeChat"
+                else -> "UDP"
+            }
+            return joinTypeParts(base, proto)
+        }
+        val obfs = if (!bean.obfuscation.isNullOrBlank()) "Obfs" else null
+        val hopping = if (!bean.serverPorts.isNullOrBlank()) "Hopping" else null
+        val realm = if (bean.enableRealm == true) "Realm" else null
+        return joinTypeParts(base, "UDP", obfs, hopping, realm)
+    }
+
+    private fun formatTuicDetailedType(bean: TuicBean?): String {
+        if (bean == null) return "TUIC"
+        val base = bean.protocolVersion?.takeIf { it > 0 }?.let { "TUIC v$it" } ?: "TUIC"
+        val cc = bean.congestionController?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()
+        val udp = bean.udpRelayMode?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()?.takeIf { it != "QUIC" }
+        return joinTypeParts(base, "QUIC", cc, udp)
+    }
+
     fun displayName() = requireBean().displayName()
     fun displayAddress() = requireBean().displayAddress()
 

@@ -359,7 +359,7 @@ class ProxySetSettingsActivity :
 
         fun bind(proxyEntity: ProxyEntity) {
             profileName.text = proxyEntity.displayName()
-            profileType.text = proxyEntity.displayType()
+            profileType.text = proxyEntity.displayDetailedType()
             profileType.setTextColor(getProtocolColor(proxyEntity.type))
 
             val rx = proxyEntity.rx
