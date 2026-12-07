@@ -135,6 +135,7 @@ func TestWireGuardLiveE2E(t *testing.T) {
 
 	// 3. Start WireGuard Server Instance
 	serverListenPort := reserveWgPort(t, "udp")
+	clientListenPort := reserveWgPort(t, "udp")
 	serverAddresses := []netip.Prefix{netip.MustParsePrefix("10.0.0.1/32")}
 	clientAddresses := []netip.Prefix{netip.MustParsePrefix("10.0.0.2/32")}
 
@@ -164,6 +165,8 @@ func TestWireGuardLiveE2E(t *testing.T) {
 				PrivateKey: serverPriv,
 				ListenPort: uint16(serverListenPort),
 				Peers: []option.WireGuardPeer{{
+					Address:      "127.0.0.1",
+					Port:         uint16(clientListenPort),
 					PublicKey:    clientPub,
 					PreSharedKey: presharedKey,
 					AllowedIPs:   clientAddresses,
@@ -228,6 +231,7 @@ func TestWireGuardLiveE2E(t *testing.T) {
 				Address:    clientAddresses,
 				Workers:    2,
 				PrivateKey: clientPriv,
+				ListenPort: uint16(clientListenPort),
 				Peers: []option.WireGuardPeer{{
 					Address:      "127.0.0.1",
 					Port:         uint16(serverListenPort),
