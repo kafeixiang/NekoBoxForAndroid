@@ -7,6 +7,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.fmt.ConfigBuildResult.IndexEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.buildSingBoxOutboundHysteriaBean
@@ -208,13 +209,26 @@ fun buildConfig(
         }
     }
 
+    var selectedClashPort = 0
     return MyOptions().apply {
         if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard || DataStore.storeCacheFile)) {
             experimental = ExperimentalOptions().apply {
                 if (DataStore.enableClashAPI || DataStore.enableNativeDashboard) {
                     clash_api = ClashAPIOptions().apply {
-                        external_controller = "127.0.0.1:9090"
-                        external_ui = "../files/yacd"
+                        if (DataStore.enableClashAPI) {
+                            val clashPort = pickAvailableLocalTcpPort(9090)
+                            if (clashPort > 0) {
+                                selectedClashPort = clashPort
+                                external_controller = "127.0.0.1:$clashPort"
+                                external_ui = "../files/yacd"
+                                if (clashPort != 9090) {
+                                    Logs.w("Port 127.0.0.1:9090 is already in use; using 127.0.0.1:$clashPort for Clash external_controller")
+                                }
+                            } else {
+                                Logs.w("No available local port for Clash external_controller; skipping to allow VPN startup")
+                            }
+                        }
+                        DataStore.activeClashPort = selectedClashPort
                         default_mode = DataStore.clashMode.ifBlank { "Rule" }
                         access_control_allow_origin = listOf("*")
                         access_control_allow_private_network = true
@@ -349,12 +363,16 @@ fun buildConfig(
                     }
                 }
             })
-            inbounds.add(Inbound_MixedOptions().apply {
-                type = "mixed"
-                tag = TAG_MIXED
-                listen = bind
-                listen_port = DataStore.mixedPort
-            })
+            if (!isVPN || isLocalTcpPortAvailable(DataStore.mixedPort, bind)) {
+                inbounds.add(Inbound_MixedOptions().apply {
+                    type = "mixed"
+                    tag = TAG_MIXED
+                    listen = bind
+                    listen_port = DataStore.mixedPort
+                })
+            } else {
+                Logs.w("Port $bind:${DataStore.mixedPort} is already in use; skipping mixed-in so VPN can start")
+            }
         }
 
         outbounds = mutableListOf()
@@ -1250,18 +1268,32 @@ fun buildConfig(
     }.let {
         val configMap = it.asMap()
         if (!forTest && DataStore.enableNativeDashboard) {
-            val port = if (DataStore.nativeDashboardPort > 0) DataStore.nativeDashboardPort else 9095
-            val apiService = mapOf(
-                "type" to "api",
-                "listen" to "127.0.0.1",
-                "listen_port" to port,
-                "access_control_allow_origin" to listOf("*"),
-                "access_control_allow_private_network" to true
-            )
-            @Suppress("UNCHECKED_CAST")
-            val currentServices = (configMap["services"] as? MutableList<Any>) ?: mutableListOf()
-            currentServices.add(apiService)
-            configMap["services"] = currentServices
+            val preferredPort = if (DataStore.nativeDashboardPort > 0) DataStore.nativeDashboardPort else 9095
+            val exclude = buildSet {
+                if (selectedClashPort > 0) add(selectedClashPort)
+                if (DataStore.mixedPort > 0) add(DataStore.mixedPort)
+            }
+            val port = pickAvailableLocalTcpPort(preferredPort, excludePorts = exclude)
+            if (port > 0) {
+                DataStore.activeDashboardPort = port
+                if (port != preferredPort) {
+                    Logs.w("Port 127.0.0.1:$preferredPort is already in use; using 127.0.0.1:$port for native dashboard API")
+                }
+                val apiService = mapOf(
+                    "type" to "api",
+                    "listen" to "127.0.0.1",
+                    "listen_port" to port,
+                    "access_control_allow_origin" to listOf("*"),
+                    "access_control_allow_private_network" to true
+                )
+                @Suppress("UNCHECKED_CAST")
+                val currentServices = (configMap["services"] as? MutableList<Any>) ?: mutableListOf()
+                currentServices.add(apiService)
+                configMap["services"] = currentServices
+            } else {
+                DataStore.activeDashboardPort = 0
+                Logs.w("No available local port for native dashboard API; skipping to allow VPN startup")
+            }
         }
         Util.mergeJSON(configMap, proxy.requireBean().customConfigJson)
         ConfigBuildResult(
@@ -1275,4 +1307,43 @@ fun buildConfig(
         )
     }
 
+}
+
+internal fun isLocalTcpPortAvailable(port: Int, bindHost: String = "127.0.0.1"): Boolean {
+    if (port !in 1..65535) return false
+    return try {
+        java.net.ServerSocket().use { socket ->
+            socket.reuseAddress = false
+            socket.bind(java.net.InetSocketAddress(bindHost, port))
+            true
+        }
+    } catch (_: Exception) {
+        false
+    }
+}
+
+internal fun pickAvailableLocalTcpPort(
+    preferredPort: Int,
+    bindHost: String = "127.0.0.1",
+    excludePorts: Set<Int> = emptySet(),
+): Int {
+    if (preferredPort in 1..65535 && preferredPort !in excludePorts && isLocalTcpPortAvailable(preferredPort, bindHost)) {
+        return preferredPort
+    }
+    for (offset in 1..16) {
+        val candidate = preferredPort + offset
+        if (candidate in 1..65535 && candidate !in excludePorts && isLocalTcpPortAvailable(candidate, bindHost)) {
+            return candidate
+        }
+    }
+    return try {
+        java.net.ServerSocket().use { socket ->
+            socket.reuseAddress = true
+            socket.bind(java.net.InetSocketAddress(bindHost, 0))
+            val assigned = socket.localPort
+            if (assigned > 0 && assigned !in excludePorts) assigned else 0
+        }
+    } catch (_: Exception) {
+        0
+    }
 }

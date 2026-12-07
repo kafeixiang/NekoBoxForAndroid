@@ -177,8 +177,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var yacdURL by configurationStore.string("yacdURL") { "http://127.0.0.1:9090/ui" }
     var enableNativeDashboard by configurationStore.boolean(Key.ENABLE_NATIVE_DASHBOARD) { true }
     var nativeDashboardPort by configurationStore.stringToInt(Key.NATIVE_DASHBOARD_PORT) { 9095 }
+    var activeDashboardPort by configurationStore.int("activeDashboardPort") { 0 }
+    var activeClashPort by configurationStore.int("activeClashPort") { 0 }
     var nativeDashboardURL by configurationStore.string("nativeDashboardURL") { "http://127.0.0.1:9095/#/setup?hostname=127.0.0.1&port=9095&type=sing-box" }
     var dashboardHiddenWidgets by configurationStore.string("dashboardHiddenWidgets") { "" }
+
+    fun effectiveDashboardPort(): Int = activeDashboardPort.takeIf { it > 0 } ?: nativeDashboardPort
+    fun effectiveClashPort(): Int = activeClashPort.takeIf { it > 0 } ?: 9090
 
     // Auto-switch timeout settings
     var enableAutoSwitchTimeout by configurationStore.boolean(Key.ENABLE_AUTO_SWITCH_TIMEOUT) { false }
