@@ -42,24 +42,33 @@ class NativeInterface : BoxPlatformInterface, NB4AInterface {
     override fun findConnectionOwner(
         ipProto: Int, srcIp: String, srcPort: Int, destIp: String, destPort: Int
     ): Int {
-        return SagerNet.connectivity.getConnectionOwnerUid(
-            ipProto, InetSocketAddress(srcIp, srcPort), InetSocketAddress(destIp, destPort)
-        )
+        return try {
+            SagerNet.connectivity.getConnectionOwnerUid(
+                ipProto, InetSocketAddress(srcIp, srcPort), InetSocketAddress(destIp, destPort)
+            )
+        } catch (e: Exception) {
+            -1
+        }
     }
 
     override fun packageNameByUid(uid: Int): String {
-        PackageCache.awaitLoadSync()
-
-        if (uid <= 1000L) {
+        if (uid <= 1000) {
             return "android"
         }
+        try {
+            val pkgs = app.packageManager.getPackagesForUid(uid)
+            if (!pkgs.isNullOrEmpty()) {
+                return pkgs[0]
+            }
+        } catch (_: Exception) {}
 
+        PackageCache.awaitLoadSync()
         val packageNames = PackageCache.uidMap[uid]
-        if (!packageNames.isNullOrEmpty()) for (packageName in packageNames) {
-            return packageName
+        if (!packageNames.isNullOrEmpty()) {
+            return packageNames.first()
         }
 
-        error("unknown uid $uid")
+        return "uid:$uid"
     }
 
     override fun uidByPackageName(packageName: String): Int {

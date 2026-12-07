@@ -1,0 +1,855 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/scrollDetailRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="24dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- 顶部拖拽条 -->
+        <View
+            android:id="@+id/viewDetailHandle"
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="12dp" />
+
+        <!-- 头部：标题 + 操作按钮 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvDetailTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/connection_detail_title"
+                android:textAppearance="?attr/textAppearanceHeadline6"
+                android:textStyle="bold" />
+
+            <!-- 常规模式动作按钮 -->
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnCreateRule"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/create_rule"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_baseline_add_road_24" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnHeaderCloseConnection"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/connection_close"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_action_delete" />
+
+            <!-- 选择创建规则模式动作按钮 -->
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnCancelCreateRule"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@android:string/cancel"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_baseline_close_24"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/btnConfirmCreateRule"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@android:string/ok"
+                android:padding="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_baseline_check_24"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+        <!-- UUID -->
+        <TextView
+            android:id="@+id/tvDetailId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="monospace"
+            android:textAppearance="?attr/textAppearanceCaption"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textIsSelectable="true"
+            tools:text="6f1a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8" />
+
+        <TextView
+            android:id="@+id/tvCreateRuleHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/create_rule_select_hint"
+            android:textAppearance="?attr/textAppearanceCaption"
+            android:visibility="gone" />
+
+        <!-- 分组 1：连接信息 -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGroupConnection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="4dp">
+
+                <!-- 连接状态 -->
+                <LinearLayout
+                    android:id="@+id/rowStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceStatusCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblStatus"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/connection_status"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailStatusValue"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        android:textStyle="bold"
+                        tools:text="Active" />
+                </LinearLayout>
+
+                <!-- 入站 -->
+                <LinearLayout
+                    android:id="@+id/rowInbound"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceInboundCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblInbound"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/inbound"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailInbound"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="tun-in/tun" />
+                </LinearLayout>
+
+                <!-- IP 版本 -->
+                <LinearLayout
+                    android:id="@+id/rowIpVersion"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <Space
+                        android:id="@+id/spaceIpVersionCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblIpVersion"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ip_version"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailIpVersion"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="4" />
+                </LinearLayout>
+
+                <!-- 网络 (可勾选) -->
+                <LinearLayout
+                    android:id="@+id/rowNetwork"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbNetwork"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblNetwork"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/network"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailNetwork"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="tcp" />
+                </LinearLayout>
+
+                <!-- 协议 (可勾选) -->
+                <LinearLayout
+                    android:id="@+id/rowProtocol"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbProtocol"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblProtocol"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/protocol"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailProtocol"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="tls" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 分组 2：流量与时间 -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGroupTraffic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="4dp">
+
+                <!-- 上传总量 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceUploadCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblUpload"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/upload"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailUploadTotal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="112 KB" />
+                </LinearLayout>
+
+                <!-- 下载总量 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceDownloadCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblDownload"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/download"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailDownloadTotal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="1.8 MB" />
+                </LinearLayout>
+
+                <!-- 上传速度 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceUploadSpeedCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblUploadSpeed"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/upload_speed"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailUploadSpeed"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="1.0 KB/s" />
+                </LinearLayout>
+
+                <!-- 下载速度 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceDownloadSpeedCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblDownloadSpeed"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/download_speed"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailDownloadSpeed"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="40.0 KB/s" />
+                </LinearLayout>
+
+                <!-- 开始时间 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceStartTimeCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblStartTime"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/start_time"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailStart"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="2026-11-27 15:00:00" />
+                </LinearLayout>
+
+                <!-- 关闭时间 -->
+                <LinearLayout
+                    android:id="@+id/rowClosedTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <Space
+                        android:id="@+id/spaceClosedTimeCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblClosedTime"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/closed_time"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailClosedAt"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="2026-11-27 15:01:20" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 分组 3：地址信息 -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGroupAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="4dp">
+
+                <!-- 源地址 (可勾选) -->
+                <LinearLayout
+                    android:id="@+id/rowSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbSource"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblSource"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/source_address"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailSource"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="172.19.0.1:54321" />
+                </LinearLayout>
+
+                <!-- 目标地址 (可勾选) -->
+                <LinearLayout
+                    android:id="@+id/rowDestination"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbDestination"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblDestination"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/destination_address"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailDestination"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="monospace"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="142.250.190.46:443" />
+                </LinearLayout>
+
+                <!-- HTTP Host / Domain (可勾选) -->
+                <LinearLayout
+                    android:id="@+id/rowHost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbHost"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblHost"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/http_host"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailHost"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="www.google.com" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 分组 4：路由与出站 -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGroupRoute"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="4dp">
+
+                <!-- 出站规则 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceRuleCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblRule"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/outbound_rule"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailRule"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="final" />
+                </LinearLayout>
+
+                <!-- 出站 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceOutboundCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblOutbound"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/outbound"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailOutbound"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="proxy/vless" />
+                </LinearLayout>
+
+                <!-- 链 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp">
+
+                    <Space
+                        android:id="@+id/spaceChainCheckbox"
+                        android:layout_width="28dp"
+                        android:layout_height="20dp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/lblChain"
+                        android:layout_width="104dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/chain"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvDetailChains"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        tools:text="selector => node" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 分组 5：进程 / 应用信息 (可勾选) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGroupProcess"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:id="@+id/rowProcess"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp">
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbProcess"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="8dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lblProcess"
+                    android:layout_width="104dp"
+                    android:layout_height="wrap_content"
+                    android:text="@string/process"
+                    android:textAppearance="?attr/textAppearanceCaption"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvDetailAppName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="Chrome"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/tvDetailProcessText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        tools:text="[10234] com.android.chrome" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/ivDetailAppIcon"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone"
+                    tools:src="@mipmap/ic_launcher"
+                    tools:visibility="visible" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

@@ -35,6 +35,10 @@
             android:icon="@drawable/ic_baseline_transform_24"
             android:title="@string/menu_dashboard" />
         <item
+            android:id="@+id/nav_native_dashboard"
+            android:icon="@drawable/baseline_developer_board_24"
+            android:title="@string/menu_native_dashboard" />
+        <item
             android:id="@+id/nav_tools"
             android:icon="@drawable/baseline_construction_24"
             android:title="@string/menu_tools" />

@@ -2352,4 +2352,31 @@ class ProtocolValidityTest {
         assertEquals("wechat-video", vmess.headerType)
         assertEquals("kcp-test-seed", vmess.mKcpSeed)
     }
+
+
+    @Test
+    fun testDashboardDaemonTailscaleProtobuf() {
+        val sampleHex = "0a4c0a0c7461696c7363616c652d696e120752756e6e696e671a0752756e6e696e67220d68747470733a2f2f6c6f67696e42122a100a056e6f6465311a056c696e757828014a070a056578697431"
+        val bytes = sampleHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val endpoints = io.nekohasekai.sagernet.api.DashboardDaemonClient.parseTailscaleStatusUpdate(bytes)
+        assertEquals(1, endpoints.size)
+        val ep = endpoints[0]
+        assertEquals("tailscale-in", ep.tag)
+        assertEquals("Running", ep.backendState)
+        assertEquals("https://login", ep.authUrl)
+        assertEquals("exit1", ep.exitNode?.name)
+        assertEquals(1, ep.peers.size)
+        val peer = ep.peers[0]
+        assertEquals("node1", peer.name)
+        assertEquals("linux", peer.os)
+        assertEquals(true, peer.online)
+
+        val exitReq = io.nekohasekai.sagernet.api.DaemonProto.buildSetTailscaleExitNodeRequest("tailscale-in", "exit1")
+        assertTrue(exitReq.size > 5)
+        assertEquals(0.toByte(), exitReq[0]) // gRPC data flag
+
+        val logoutReq = io.nekohasekai.sagernet.api.DaemonProto.buildTailscaleLogoutRequest("tailscale-in")
+        assertTrue(logoutReq.size > 5)
+        assertEquals(0.toByte(), logoutReq[0])
+    }
 }

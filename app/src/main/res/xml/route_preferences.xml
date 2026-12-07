@@ -112,6 +112,12 @@
             app:key="routeWifiBSSID"
             app:title="@string/route_wifi_bssid"
             app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogMessage="@string/clash_mode_lowercase_hint"
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="routeClashMode"
+            app:title="@string/clash_mode"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             app:icon="@drawable/ic_baseline_rule_folder_24"
             app:key="routeRuleSetMatchSource"

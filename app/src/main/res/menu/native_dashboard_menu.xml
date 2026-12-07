@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- Status Tab Action: Edit Dashboard -->
+    <item
+        android:id="@+id/action_edit_dashboard"
+        android:icon="@drawable/ic_baseline_edit_24"
+        android:title="@string/dashboard_edit_widgets"
+        app:showAsAction="never" />
+
+    <!-- Status Tab Action (during edit): Reset Layout -->
+    <item
+        android:id="@+id/action_reset_widgets"
+        android:icon="@drawable/ic_baseline_refresh_24"
+        android:title="@string/reset_widgets"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <!-- Connections Tab Action: Pause/Resume -->
+    <item
+        android:id="@+id/action_pause_resume"
+        android:icon="@drawable/ic_baseline_pause_24"
+        android:title="@string/action_pause"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <!-- Connections Tab Action: Close All -->
+    <item
+        android:id="@+id/action_close_all"
+        android:icon="@drawable/ic_action_delete"
+        android:title="@string/btn_close_all"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <!-- ProxySet Tab Action: Test All Groups -->
+    <item
+        android:id="@+id/action_test_all_groups"
+        android:icon="@drawable/ic_baseline_bolt_24"
+        android:title="@string/test_all_groups"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <!-- Connections Tab Submenu: Sort Direction -->
+    <item
+        android:id="@+id/menu_sort_direction"
+        android:title="@string/sort_direction"
+        android:visible="false"
+        app:showAsAction="never">
+        <menu>
+            <group
+                android:id="@+id/group_sort_direction"
+                android:checkableBehavior="single">
+                <item
+                    android:id="@+id/action_sort_ascending"
+                    android:title="@string/ascending" />
+                <item
+                    android:id="@+id/action_sort_descending"
+                    android:checked="true"
+                    android:title="@string/descending" />
+            </group>
+        </menu>
+    </item>
+
+    <!-- Connections Tab Submenu: Sort Mode -->
+    <item
+        android:id="@+id/menu_sort_mode"
+        android:title="@string/sort_mode"
+        android:visible="false"
+        app:showAsAction="never">
+        <menu>
+            <group
+                android:id="@+id/group_sort_mode"
+                android:checkableBehavior="single">
+                <item
+                    android:id="@+id/action_sort_time"
+                    android:checked="true"
+                    android:title="@string/by_time" />
+                <item
+                    android:id="@+id/action_sort_inbound"
+                    android:title="@string/by_inbound" />
+                <item
+                    android:id="@+id/action_sort_upload"
+                    android:title="@string/by_upload" />
+                <item
+                    android:id="@+id/action_sort_download"
+                    android:title="@string/by_download" />
+                <item
+                    android:id="@+id/action_sort_upload_speed"
+                    android:title="@string/by_upload_speed" />
+                <item
+                    android:id="@+id/action_sort_download_speed"
+                    android:title="@string/by_download_speed" />
+                <item
+                    android:id="@+id/action_sort_source"
+                    android:title="@string/by_source" />
+                <item
+                    android:id="@+id/action_sort_destination"
+                    android:title="@string/by_destination" />
+                <item
+                    android:id="@+id/action_sort_rule"
+                    android:title="@string/by_rule" />
+            </group>
+        </menu>
+    </item>
+
+    <!-- Connections Tab Submenu: Filter Status -->
+    <item
+        android:id="@+id/menu_filter_status"
+        android:title="@string/filter_status"
+        android:visible="false"
+        app:showAsAction="never">
+        <menu>
+            <item
+                android:id="@+id/action_filter_active"
+                android:checkable="true"
+                android:checked="true"
+                android:title="@string/filter_active" />
+            <item
+                android:id="@+id/action_filter_closed"
+                android:checkable="true"
+                android:checked="false"
+                android:title="@string/filter_closed" />
+        </menu>
+    </item>
+
+    <!-- ProxySet Tab Submenu: Sort Groups -->
+    <item
+        android:id="@+id/menu_proxy_set_order"
+        android:title="@string/sort_mode"
+        android:visible="false"
+        app:showAsAction="never">
+        <menu>
+            <group
+                android:id="@+id/group_proxy_set_order"
+                android:checkableBehavior="single">
+                <item
+                    android:id="@+id/action_proxy_order_origin"
+                    android:checked="true"
+                    android:title="@string/group_order_origin" />
+                <item
+                    android:id="@+id/action_proxy_order_name"
+                    android:title="@string/group_order_by_name" />
+                <item
+                    android:id="@+id/action_proxy_order_delay"
+                    android:title="@string/group_order_by_delay" />
+            </group>
+        </menu>
+    </item>
+
+    <!-- Common Overflow Actions -->
+    <item
+        android:id="@+id/action_switch_to_yacd"
+        android:title="@string/switch_to_yacd_dashboard"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/close"
+        android:title="@string/mal_close"
+        app:showAsAction="never" />
+
+</menu>

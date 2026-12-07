@@ -1,0 +1,535 @@
+package io.nekohasekai.sagernet.api
+
+import io.nekohasekai.sagernet.fmt.trusttunnel.splitAddress
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class ClashModeStatusPayload(
+    val modeList: List<String> = emptyList(),
+    val currentMode: String = "",
+)
+
+data class DaemonProcessInfo(
+    val processId: Int = 0,
+    val userId: Int = -1,
+    val userName: String = "",
+    val processPath: String = "",
+    val packageNames: List<String> = emptyList(),
+)
+
+data class DaemonConnection(
+    val id: String = "",
+    val inbound: String = "",
+    val inboundType: String = "",
+    val ipVersion: Int = 0,
+    val network: String = "",
+    val source: String = "",
+    val destination: String = "",
+    val domain: String = "",
+    val protocol: String = "",
+    val user: String = "",
+    val fromOutbound: String = "",
+    val createdAt: Long = 0L,
+    val closedAt: Long = 0L,
+    val uplink: Long = 0L,
+    val downlink: Long = 0L,
+    val uplinkTotal: Long = 0L,
+    val downlinkTotal: Long = 0L,
+    val rule: String = "",
+    val outbound: String = "",
+    val outboundType: String = "",
+    val chainList: List<String> = emptyList(),
+    val processInfo: DaemonProcessInfo? = null,
+)
+
+object DaemonConnectionEventType {
+    const val NEW = 0
+    const val UPDATE = 1
+    const val CLOSED = 2
+}
+
+data class DaemonConnectionEvent(
+    val type: Int = -1,
+    val id: String = "",
+    val connection: DaemonConnection? = null,
+    val uplinkDelta: Long = 0L,
+    val downlinkDelta: Long = 0L,
+    val closedAt: Long = 0L,
+)
+
+data class DaemonConnectionEvents(
+    val events: List<DaemonConnectionEvent> = emptyList(),
+    val reset: Boolean = false,
+)
+
+class ProtoWireReader(private val bytes: ByteArray) {
+    var pos = 0
+
+    fun hasMore(): Boolean = pos < bytes.size
+
+    fun readVarint(): Long {
+        var result = 0L
+        var shift = 0
+        while (pos < bytes.size && shift < 64) {
+            val b = bytes[pos++].toLong()
+            result = result or ((b and 0x7F) shl shift)
+            if ((b and 0x80) == 0L) break
+            shift += 7
+        }
+        return result
+    }
+
+    fun readTag(): Pair<Int, Int>? {
+        if (!hasMore()) return null
+        val v = readVarint()
+        val tag = (v ushr 3).toInt()
+        val wireType = (v and 0x07).toInt()
+        return tag to wireType
+    }
+
+    fun readString(): String {
+        val len = readVarint().toInt().coerceAtLeast(0)
+        if (pos + len > bytes.size) {
+            val avail = (bytes.size - pos).coerceAtLeast(0)
+            val s = String(bytes, pos, avail, Charsets.UTF_8)
+            pos = bytes.size
+            return s
+        }
+        val s = String(bytes, pos, len, Charsets.UTF_8)
+        pos += len
+        return s
+    }
+
+    fun readBytes(): ByteArray {
+        val len = readVarint().toInt().coerceAtLeast(0)
+        if (pos + len > bytes.size) {
+            val b = bytes.copyOfRange(pos, bytes.size)
+            pos = bytes.size
+            return b
+        }
+        val b = bytes.copyOfRange(pos, pos + len)
+        pos += len
+        return b
+    }
+
+    fun skip(wireType: Int) {
+        when (wireType) {
+            0 -> readVarint()
+            1 -> pos = (pos + 8).coerceAtMost(bytes.size)
+            2 -> {
+                val len = readVarint().toInt().coerceAtLeast(0)
+                pos = (pos + len).coerceAtMost(bytes.size)
+            }
+            5 -> pos = (pos + 4).coerceAtMost(bytes.size)
+            else -> pos = bytes.size
+        }
+    }
+}
+
+object DaemonProto {
+    val EMPTY_GRPC_WEB_FRAME = byteArrayOf(0, 0, 0, 0, 0)
+
+    fun writeVarint(out: ByteArrayOutputStream, value: Long) {
+        var v = value
+        while (true) {
+            if ((v and 0x7F.inv()) == 0L) {
+                out.write(v.toInt())
+                return
+            } else {
+                out.write(((v and 0x7F) or 0x80).toInt())
+                v = v ushr 7
+            }
+        }
+    }
+
+    fun wrapGrpcWebFrame(payload: ByteArray): ByteArray {
+        val buffer = ByteBuffer.allocate(5 + payload.size)
+        buffer.put(0.toByte())
+        buffer.putInt(payload.size)
+        buffer.put(payload)
+        return buffer.array()
+    }
+
+    fun buildStringFieldRequest(fieldNumber: Int, value: String): ByteArray {
+        val valueBytes = value.toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        writeVarint(out, ((fieldNumber shl 3) or 2).toLong())
+        writeVarint(out, valueBytes.size.toLong())
+        out.write(valueBytes)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** ClashMode { string mode = 3; } */
+    fun buildSetClashModeRequest(mode: String): ByteArray = buildStringFieldRequest(3, mode)
+
+    /** CloseConnectionRequest { string id = 1; } */
+    fun buildCloseConnectionRequest(id: String): ByteArray = buildStringFieldRequest(1, id)
+
+    /** SubscribeConnectionsRequest { int64 interval = 1; } */
+    fun buildSubscribeConnectionsRequest(intervalMs: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeVarint(out, ((1 shl 3) or 0).toLong())
+        writeVarint(out, intervalMs)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** SetTailscaleExitNodeRequest { string endpointTag = 1; string stableID = 2; } */
+    fun buildSetTailscaleExitNodeRequest(tag: String, exitNode: String): ByteArray {
+        val tagBytes = tag.toByteArray(Charsets.UTF_8)
+        val exitNodeBytes = exitNode.toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        out.write((1 shl 3) or 2)
+        writeVarint(out, tagBytes.size.toLong())
+        out.write(tagBytes)
+        out.write((2 shl 3) or 2)
+        writeVarint(out, exitNodeBytes.size.toLong())
+        out.write(exitNodeBytes)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** TailscaleLogoutRequest { string endpointTag = 1; } */
+    fun buildTailscaleLogoutRequest(tag: String): ByteArray = buildStringFieldRequest(1, tag)
+
+    /** ClashModeStatus { repeated string modeList = 1; string currentMode = 2; } */
+    fun parseClashModeStatus(bytes: ByteArray): ClashModeStatusPayload {
+        val reader = ProtoWireReader(bytes)
+        val modes = mutableListOf<String>()
+        var current = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) modes.add(reader.readString()) else reader.skip(wire)
+                2 -> if (wire == 2) current = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return ClashModeStatusPayload(modeList = modes, currentMode = current)
+    }
+
+    /** ClashMode { string mode = 3; } */
+    fun parseClashMode(bytes: ByteArray): String {
+        val reader = ProtoWireReader(bytes)
+        var mode = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 3 && wire == 2) {
+                mode = reader.readString()
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return mode
+    }
+
+    fun parseConnectionEvents(bytes: ByteArray): DaemonConnectionEvents {
+        val reader = ProtoWireReader(bytes)
+        val events = mutableListOf<DaemonConnectionEvent>()
+        var reset = false
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) events.add(parseConnectionEvent(reader.readBytes())) else reader.skip(wire)
+                2 -> if (wire == 0) reset = reader.readVarint() != 0L else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonConnectionEvents(events = events, reset = reset)
+    }
+
+    fun parseConnectionEvent(bytes: ByteArray): DaemonConnectionEvent {
+        val reader = ProtoWireReader(bytes)
+        var type = 0
+        var id = ""
+        var connection: DaemonConnection? = null
+        var uplinkDelta = 0L
+        var downlinkDelta = 0L
+        var closedAt = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) type = reader.readVarint().toInt() else reader.skip(wire)
+                2 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) connection = parseConnection(reader.readBytes()) else reader.skip(wire)
+                4 -> if (wire == 0) uplinkDelta = reader.readVarint() else reader.skip(wire)
+                5 -> if (wire == 0) downlinkDelta = reader.readVarint() else reader.skip(wire)
+                6 -> if (wire == 0) closedAt = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonConnectionEvent(
+            type = type,
+            id = id,
+            connection = connection,
+            uplinkDelta = uplinkDelta,
+            downlinkDelta = downlinkDelta,
+            closedAt = closedAt,
+        )
+    }
+
+    fun parseConnection(bytes: ByteArray): DaemonConnection {
+        val reader = ProtoWireReader(bytes)
+        var id = ""
+        var inbound = ""
+        var inboundType = ""
+        var ipVersion = 0
+        var network = ""
+        var source = ""
+        var destination = ""
+        var domain = ""
+        var protocol = ""
+        var user = ""
+        var fromOutbound = ""
+        var createdAt = 0L
+        var closedAt = 0L
+        var uplink = 0L
+        var downlink = 0L
+        var uplinkTotal = 0L
+        var downlinkTotal = 0L
+        var rule = ""
+        var outbound = ""
+        var outboundType = ""
+        val chainList = mutableListOf<String>()
+        var processInfo: DaemonProcessInfo? = null
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) inbound = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) inboundType = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 0) ipVersion = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == 2) network = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) source = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 2) destination = reader.readString() else reader.skip(wire)
+                8 -> if (wire == 2) domain = reader.readString() else reader.skip(wire)
+                9 -> if (wire == 2) protocol = reader.readString() else reader.skip(wire)
+                10 -> if (wire == 2) user = reader.readString() else reader.skip(wire)
+                11 -> if (wire == 2) fromOutbound = reader.readString() else reader.skip(wire)
+                12 -> if (wire == 0) createdAt = reader.readVarint() else reader.skip(wire)
+                13 -> if (wire == 0) closedAt = reader.readVarint() else reader.skip(wire)
+                14 -> if (wire == 0) uplink = reader.readVarint() else reader.skip(wire)
+                15 -> if (wire == 0) downlink = reader.readVarint() else reader.skip(wire)
+                16 -> if (wire == 0) uplinkTotal = reader.readVarint() else reader.skip(wire)
+                17 -> if (wire == 0) downlinkTotal = reader.readVarint() else reader.skip(wire)
+                18 -> if (wire == 2) rule = reader.readString() else reader.skip(wire)
+                19 -> if (wire == 2) outbound = reader.readString() else reader.skip(wire)
+                20 -> if (wire == 2) outboundType = reader.readString() else reader.skip(wire)
+                21 -> if (wire == 2) chainList.add(reader.readString()) else reader.skip(wire)
+                22 -> if (wire == 2) processInfo = parseProcessInfo(reader.readBytes()) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonConnection(
+            id = id,
+            inbound = inbound,
+            inboundType = inboundType,
+            ipVersion = ipVersion,
+            network = network,
+            source = source,
+            destination = destination,
+            domain = domain,
+            protocol = protocol,
+            user = user,
+            fromOutbound = fromOutbound,
+            createdAt = createdAt,
+            closedAt = closedAt,
+            uplink = uplink,
+            downlink = downlink,
+            uplinkTotal = uplinkTotal,
+            downlinkTotal = downlinkTotal,
+            rule = rule,
+            outbound = outbound,
+            outboundType = outboundType,
+            chainList = chainList,
+            processInfo = processInfo,
+        )
+    }
+
+    fun parseProcessInfo(bytes: ByteArray): DaemonProcessInfo {
+        val reader = ProtoWireReader(bytes)
+        var processId = 0
+        var userId = 0
+        var userName = ""
+        var processPath = ""
+        val packageNames = mutableListOf<String>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) processId = reader.readVarint().toInt() else reader.skip(wire)
+                2 -> if (wire == 0) userId = reader.readVarint().toInt() else reader.skip(wire)
+                3 -> if (wire == 2) userName = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) processPath = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) packageNames.add(reader.readString()) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonProcessInfo(
+            processId = processId,
+            userId = userId,
+            userName = userName,
+            processPath = processPath,
+            packageNames = packageNames,
+        )
+    }
+}
+
+fun formatBound(name: String, type: String): String {
+    if (name.isEmpty()) return type
+    if (type.isEmpty()) return name
+    return "$name/$type"
+}
+
+fun formatConnectionTime(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(epochMillis))
+}
+
+fun DaemonConnection.processNames(): List<String>? {
+    val info = processInfo ?: return null
+    if (info.packageNames.isNotEmpty()) return info.packageNames
+    return info.processPath.takeIf { it.isNotEmpty() }?.let(::listOf)
+}
+
+fun DaemonConnection.processUid(): Int {
+    val info = processInfo ?: return -1
+    return if (info.packageNames.isNotEmpty()) info.userId else info.processId
+}
+
+fun DaemonConnection.toConnectionItem(): ConnectionItem {
+    val (srcIp, srcPort) = splitAddress(source) ?: (source to "")
+    val (dstIp, dstPort) = splitAddress(destination) ?: (destination to "")
+    val procs = processNames().orEmpty()
+    val hops = chainList.asReversed()
+    val closedFormatted = formatConnectionTime(closedAt)
+    return ConnectionItem(
+        id = id,
+        host = domain,
+        destinationPort = dstPort,
+        network = network,
+        type = inboundType,
+        rule = rule.ifEmpty { "final" },
+        rulePayload = "",
+        chains = hops,
+        upload = uplinkTotal,
+        download = downlinkTotal,
+        start = formatConnectionTime(createdAt),
+        uploadSpeed = uplink,
+        downloadSpeed = downlink,
+        sourceIP = srcIp,
+        sourcePort = srcPort,
+        destinationIP = dstIp,
+        process = procs.firstOrNull().orEmpty(),
+        processPath = processInfo?.processPath.orEmpty(),
+        uid = processUid(),
+        isClosed = closedFormatted.isNotEmpty(),
+        closedAt = closedFormatted,
+        inbound = inbound,
+        inboundType = inboundType,
+        ipVersion = ipVersion.takeIf { it > 0 },
+        protocol = protocol,
+        outbound = outbound,
+        outboundType = outboundType,
+        src = source,
+        dst = destination,
+        processes = procs,
+        createdAtMillis = createdAt,
+        closedAtMillis = closedAt,
+    )
+}
+
+class DaemonConnectionTracker(
+    private val intervalSeconds: Double = 1.0,
+    private val maxClosedConnections: Int = 1000,
+) {
+    private val connections = LinkedHashMap<String, ConnectionItem>()
+    private val closedOrder = ArrayDeque<String>()
+
+    @Synchronized
+    fun clear(): List<ConnectionItem> {
+        connections.clear()
+        closedOrder.clear()
+        return emptyList()
+    }
+
+    @Synchronized
+    fun apply(events: DaemonConnectionEvents): List<ConnectionItem>? {
+        if (events.reset) {
+            connections.clear()
+            closedOrder.clear()
+            for (event in events.events) {
+                if (event.type != DaemonConnectionEventType.NEW) continue
+                val conn = event.connection ?: continue
+                putConnection(event.id, conn.toConnectionItem())
+            }
+            evictClosed()
+            return snapshot()
+        }
+
+        var changed = false
+        for (event in events.events) {
+            when (event.type) {
+                DaemonConnectionEventType.NEW -> {
+                    val conn = event.connection ?: continue
+                    putConnection(event.id, conn.toConnectionItem())
+                    changed = true
+                }
+
+                DaemonConnectionEventType.UPDATE -> {
+                    val current = connections[event.id] ?: continue
+                    val hasTraffic = event.uplinkDelta > 0L || event.downlinkDelta > 0L
+                    val wasIdle = current.uploadSpeed == 0L && current.downloadSpeed == 0L
+                    if (!hasTraffic && wasIdle) continue
+                    connections[event.id] = current.copy(
+                        upload = current.upload + event.uplinkDelta,
+                        download = current.download + event.downlinkDelta,
+                        uploadSpeed = (event.uplinkDelta / intervalSeconds).toLong(),
+                        downloadSpeed = (event.downlinkDelta / intervalSeconds).toLong(),
+                    )
+                    changed = true
+                }
+
+                DaemonConnectionEventType.CLOSED -> {
+                    val closedStr = formatConnectionTime(event.closedAt)
+                    if (closedStr.isBlank()) continue
+                    val current = connections[event.id] ?: continue
+                    if (current.closedAt == closedStr) continue
+                    putConnection(
+                        event.id,
+                        current.copy(
+                            isClosed = true,
+                            closedAt = closedStr,
+                            closedAtMillis = event.closedAt,
+                            uploadSpeed = 0L,
+                            downloadSpeed = 0L,
+                        ),
+                    )
+                    changed = true
+                }
+            }
+        }
+        if (!changed) return null
+        evictClosed()
+        return snapshot()
+    }
+
+    private fun putConnection(id: String, item: ConnectionItem) {
+        connections[id] = item
+        if (item.isClosed) {
+            closedOrder.addLast(id)
+        }
+    }
+
+    private fun evictClosed() {
+        while (closedOrder.size > maxClosedConnections) {
+            val id = closedOrder.removeFirst()
+            if (connections[id]?.isClosed == true) {
+                connections.remove(id)
+            }
+        }
+    }
+
+    @Synchronized
+    fun snapshot(): List<ConnectionItem> = connections.values.toList()
+}

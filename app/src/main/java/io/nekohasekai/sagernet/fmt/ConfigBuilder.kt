@@ -209,12 +209,13 @@ fun buildConfig(
     }
 
     return MyOptions().apply {
-        if (!forTest && (DataStore.enableClashAPI || DataStore.storeCacheFile)) {
+        if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard || DataStore.storeCacheFile)) {
             experimental = ExperimentalOptions().apply {
-                if (DataStore.enableClashAPI) {
+                if (DataStore.enableClashAPI || DataStore.enableNativeDashboard) {
                     clash_api = ClashAPIOptions().apply {
                         external_controller = "127.0.0.1:9090"
                         external_ui = "../files/yacd"
+                        default_mode = DataStore.clashMode.ifBlank { "Rule" }
                         access_control_allow_origin = listOf("*")
                         access_control_allow_private_network = true
                     }
@@ -807,6 +808,18 @@ fun buildConfig(
             tagMap[key] = buildChain(key, p)
         }
 
+        // Clash mode global/direct route rules
+        if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard)) {
+            route.rules.add(Rule_DefaultOptions().apply {
+                clash_mode = "Global"
+                outbound = mainTag
+            })
+            route.rules.add(Rule_DefaultOptions().apply {
+                clash_mode = "Direct"
+                outbound = TAG_DIRECT
+            })
+        }
+
         // apply user rules
         for (rule in extraRules) {
             if (rule.packages.isNotEmpty()) {
@@ -879,6 +892,9 @@ fun buildConfig(
                 if (rule.networkIsConstrained) {
                     network_is_constrained = true
                 }
+                if (rule.clashMode.isNotBlank()) {
+                    clash_mode = rule.clashMode
+                }
 
                 if (rule.port.isNotBlank()) {
                     port = mutableListOf<Int>()
@@ -935,6 +951,7 @@ fun buildConfig(
                         }
                         if (rule.ipIsPrivate) ip_is_private = true
                         if (rule.ruleSetIpCIDRMatchSource) rule_set_ip_cidr_match_source = true
+                        if (rule.clashMode.isNotBlank()) clash_mode = rule.clashMode
                     }
                 }
 
@@ -1101,6 +1118,18 @@ fun buildConfig(
         dns.final_ = if (forTest) "dns-direct" else "dns-remote"
         dns.strategy = if (forTest) directDnsStrategy else remoteDnsStrategy
 
+        // Clash mode DNS rules
+        if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard)) {
+            dns.rules.add(0, DNSRule_DefaultOptions().apply {
+                clash_mode = "Global"
+                server = "dns-remote"
+            })
+            dns.rules.add(0, DNSRule_DefaultOptions().apply {
+                clash_mode = "Direct"
+                server = "dns-direct"
+            })
+        }
+
         // dns object user rules
         if (enableDnsRouting) {
             userDNSRuleList.forEach {
@@ -1210,7 +1239,7 @@ fun buildConfig(
         }
         outbounds = obList.toMutableList()
 
-        // Services: OOM killer
+        // Services: OOM killer & Native Dashboard (sing-box API)
         val serviceList = mutableListOf<SingBoxOptions.SingBoxOption>()
         serviceList.add(SingBoxOptions.Service_OOMKillerOptions().apply {
             type = "oom-killer"
@@ -1220,6 +1249,20 @@ fun buildConfig(
         if (!forTest) _hack_custom_config = DataStore.globalCustomConfig
     }.let {
         val configMap = it.asMap()
+        if (!forTest && DataStore.enableNativeDashboard) {
+            val port = if (DataStore.nativeDashboardPort > 0) DataStore.nativeDashboardPort else 9095
+            val apiService = mapOf(
+                "type" to "api",
+                "listen" to "127.0.0.1",
+                "listen_port" to port,
+                "access_control_allow_origin" to listOf("*"),
+                "access_control_allow_private_network" to true
+            )
+            @Suppress("UNCHECKED_CAST")
+            val currentServices = (configMap["services"] as? MutableList<Any>) ?: mutableListOf()
+            currentServices.add(apiService)
+            configMap["services"] = currentServices
+        }
         Util.mergeJSON(configMap, proxy.requireBean().customConfigJson)
         ConfigBuildResult(
             gson.toJson(configMap),

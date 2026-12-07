@@ -1,0 +1,235 @@
+package io.nekohasekai.sagernet
+
+import io.nekohasekai.sagernet.api.ConnectionItem
+import io.nekohasekai.sagernet.api.DaemonConnectionEventType
+import io.nekohasekai.sagernet.api.DaemonConnectionTracker
+import io.nekohasekai.sagernet.api.DaemonProto
+import io.nekohasekai.sagernet.ui.ConnectionField
+import io.nekohasekai.sagernet.ui.createRouteDraft
+import moe.matsuri.nb4a.SingBoxOptions
+import moe.matsuri.nb4a.checkEmpty
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+
+class DashboardParityTest {
+
+    private fun writeVarint(out: ByteArrayOutputStream, value: Long) {
+        DaemonProto.writeVarint(out, value)
+    }
+
+    private fun writeTag(out: ByteArrayOutputStream, fieldNumber: Int, wireType: Int) {
+        writeVarint(out, ((fieldNumber shl 3) or wireType).toLong())
+    }
+
+    private fun writeString(out: ByteArrayOutputStream, fieldNumber: Int, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        writeTag(out, fieldNumber, 2)
+        writeVarint(out, bytes.size.toLong())
+        out.write(bytes)
+    }
+
+    private fun writeBytes(out: ByteArrayOutputStream, fieldNumber: Int, value: ByteArray) {
+        writeTag(out, fieldNumber, 2)
+        writeVarint(out, value.size.toLong())
+        out.write(value)
+    }
+
+    private fun writeInt(out: ByteArrayOutputStream, fieldNumber: Int, value: Long) {
+        writeTag(out, fieldNumber, 0)
+        writeVarint(out, value)
+    }
+
+    @Test
+    fun clashModeProto_encodesAndDecodesTag3AndModeList() {
+        val frame = DaemonProto.buildSetClashModeRequest("global")
+        assertEquals(0.toByte(), frame[0])
+        val payload = frame.copyOfRange(5, frame.size)
+        // Tag 3, wire type 2 => (3 << 3) | 2 = 0x1A
+        assertEquals(0x1A.toByte(), payload[0])
+        assertEquals("global", DaemonProto.parseClashMode(payload))
+
+        val statusOut = ByteArrayOutputStream()
+        writeString(statusOut, 1, "Rule")
+        writeString(statusOut, 1, "global")
+        writeString(statusOut, 1, "direct")
+        writeString(statusOut, 2, "global")
+        val status = DaemonProto.parseClashModeStatus(statusOut.toByteArray())
+        assertEquals(listOf("Rule", "global", "direct"), status.modeList)
+        assertEquals("global", status.currentMode)
+    }
+
+    @Test
+    fun connectionEvents_decodeFullFieldsTrackUpdatesAndEvictClosed() {
+        val procOut = ByteArrayOutputStream()
+        writeInt(procOut, 1, 4242)
+        writeInt(procOut, 2, 10234)
+        writeString(procOut, 4, "/data/app/chrome")
+        writeString(procOut, 5, "com.android.chrome")
+
+        val connOut = ByteArrayOutputStream()
+        writeString(connOut, 1, "uuid-1")
+        writeString(connOut, 2, "tun-in")
+        writeString(connOut, 3, "tun")
+        writeInt(connOut, 4, 6)
+        writeString(connOut, 5, "tcp")
+        writeString(connOut, 6, "[fd00::1]:54321")
+        writeString(connOut, 7, "142.250.190.46:443")
+        writeString(connOut, 8, "www.google.com")
+        writeString(connOut, 9, "tls")
+        writeInt(connOut, 12, 1_700_000_000_000L)
+        writeInt(connOut, 14, 128L)
+        writeInt(connOut, 15, 512L)
+        writeInt(connOut, 16, 1024L)
+        writeInt(connOut, 17, 2048L)
+        writeString(connOut, 18, "geosite-google")
+        writeString(connOut, 19, "proxy-main")
+        writeString(connOut, 20, "vless")
+        writeString(connOut, 21, "node-hk")
+        writeString(connOut, 21, "proxy-group")
+        writeBytes(connOut, 22, procOut.toByteArray())
+
+        val newEventOut = ByteArrayOutputStream()
+        writeInt(newEventOut, 1, DaemonConnectionEventType.NEW.toLong())
+        writeString(newEventOut, 2, "uuid-1")
+        writeBytes(newEventOut, 3, connOut.toByteArray())
+
+        val eventsOut = ByteArrayOutputStream()
+        writeBytes(eventsOut, 1, newEventOut.toByteArray())
+        writeInt(eventsOut, 2, 1L) // reset = true
+
+        val parsed = DaemonProto.parseConnectionEvents(eventsOut.toByteArray())
+        assertTrue(parsed.reset)
+        assertEquals(1, parsed.events.size)
+
+        val tracker = DaemonConnectionTracker(intervalSeconds = 1.0, maxClosedConnections = 1)
+        val initialList = tracker.apply(parsed)
+        assertNotNull(initialList)
+        val item = initialList!!.single()
+        assertEquals("uuid-1", item.id)
+        assertEquals("tun-in/tun", item.inboundLabel)
+        assertEquals(6, item.ipVersion)
+        assertEquals("tcp", item.network)
+        assertEquals("tls", item.protocol)
+        assertEquals("fd00::1", item.sourceIP)
+        assertEquals("54321", item.sourcePort)
+        assertEquals("142.250.190.46", item.destinationIP)
+        assertEquals("443", item.destinationPort)
+        assertEquals("www.google.com", item.host)
+        assertEquals("geosite-google", item.matchedRuleOrFinal)
+        assertEquals("proxy-main/vless", item.outboundLabel)
+        // chainList in dialing->matched order gets reversed to traffic order
+        assertEquals(listOf("proxy-group", "node-hk"), item.chains)
+        assertEquals(10234, item.uid)
+        assertEquals(listOf("com.android.chrome"), item.processes)
+        assertFalse(item.isClosed)
+
+        // UPDATE event
+        val updateEventOut = ByteArrayOutputStream()
+        writeInt(updateEventOut, 1, DaemonConnectionEventType.UPDATE.toLong())
+        writeString(updateEventOut, 2, "uuid-1")
+        writeInt(updateEventOut, 4, 250L)
+        writeInt(updateEventOut, 5, 750L)
+        val updBatchOut = ByteArrayOutputStream()
+        writeBytes(updBatchOut, 1, updateEventOut.toByteArray())
+        val updated = tracker.apply(DaemonProto.parseConnectionEvents(updBatchOut.toByteArray()))!!.single()
+        assertEquals(1274L, updated.upload)
+        assertEquals(2798L, updated.download)
+        assertEquals(250L, updated.uploadSpeed)
+        assertEquals(750L, updated.downloadSpeed)
+
+        // CLOSED event
+        val closeEventOut = ByteArrayOutputStream()
+        writeInt(closeEventOut, 1, DaemonConnectionEventType.CLOSED.toLong())
+        writeString(closeEventOut, 2, "uuid-1")
+        writeInt(closeEventOut, 6, 1_700_000_060_000L)
+        val closeBatchOut = ByteArrayOutputStream()
+        writeBytes(closeBatchOut, 1, closeEventOut.toByteArray())
+        val closed = tracker.apply(DaemonProto.parseConnectionEvents(closeBatchOut.toByteArray()))!!.single()
+        assertTrue(closed.isClosed)
+        assertTrue(closed.closedAt.isNotEmpty())
+        assertEquals(0L, closed.uploadSpeed)
+        assertEquals(0L, closed.downloadSpeed)
+    }
+
+    @Test
+    fun processInfo_omittedUserIdZeroStillMapsToRootUidWhenPackagePresent() {
+        val procOut = ByteArrayOutputStream()
+        writeString(procOut, 5, "android") // userId=0 omitted by proto3
+        val proc = DaemonProto.parseProcessInfo(procOut.toByteArray())
+        assertEquals(0, proc.userId)
+        assertEquals(listOf("android"), proc.packageNames)
+    }
+
+    @Test
+    fun createRouteDraft_populatesOnlySelectedFields() {
+        val item = ConnectionItem(
+            id = "conn-123",
+            host = "example.com",
+            destinationPort = "443",
+            network = "TCP",
+            type = "tun",
+            rule = "",
+            chains = listOf("selector", "node"),
+            upload = 100,
+            download = 200,
+            start = "2026-11-27 12:00:00",
+            sourceIP = "::1",
+            sourcePort = "50000",
+            destinationIP = "2001:db8::1",
+            protocol = "tls",
+            src = "[::1]:50000",
+            dst = "[2001:db8::1]:443",
+            processes = listOf("org.example.app"),
+        )
+
+        val draft = createRouteDraft(
+            setOf(
+                ConnectionField.HOST,
+                ConnectionField.DESTINATION,
+                ConnectionField.SOURCE,
+                ConnectionField.NETWORK,
+                ConnectionField.PROTOCOL,
+                ConnectionField.PROCESS,
+            ),
+            item,
+        )
+
+        assertEquals("conn-123", draft.name)
+        assertEquals("full:example.com", draft.domains)
+        assertEquals("2001:db8::1", draft.ip)
+        assertEquals("443", draft.port)
+        assertEquals("::1", draft.source)
+        assertEquals("50000", draft.sourcePort)
+        assertEquals("tcp", draft.network)
+        assertEquals("tls", draft.protocol)
+        assertEquals(setOf("org.example.app"), draft.packages)
+
+        val hostOnly = createRouteDraft(setOf(ConnectionField.HOST), item)
+        assertEquals("full:example.com", hostOnly.domains)
+        assertEquals("", hostOnly.ip)
+        assertEquals("", hostOnly.network)
+        assertTrue(hostOnly.packages.isEmpty())
+    }
+
+    @Test
+    fun singBoxOptions_clashModeAndProtocolRulesAreNotTreatedAsEmpty() {
+        val routeRule = SingBoxOptions.Rule_DefaultOptions().apply {
+            clash_mode = "global"
+        }
+        assertFalse(routeRule.checkEmpty())
+
+        val protoRule = SingBoxOptions.Rule_DefaultOptions().apply {
+            protocol = listOf("tls")
+        }
+        assertFalse(protoRule.checkEmpty())
+
+        val dnsRule = SingBoxOptions.DNSRule_DefaultOptions().apply {
+            clash_mode = "direct"
+        }
+        assertFalse(dnsRule.checkEmpty())
+    }
+}
