@@ -69,6 +69,10 @@ fun SingBoxOptions.DNSRule_DefaultOptions.checkEmpty(): Boolean {
     if (domain_regex?.isNotEmpty() == true) return false
     if (domain_keyword?.isNotEmpty() == true) return false
     if (user_id?.isNotEmpty() == true) return false
+    if (clash_mode?.isNotEmpty() == true) return false
+    if (client?.isNotEmpty() == true) return false
+    if (ip_is_private == true) return false
+    if (ip_version != null && ip_version > 0) return false
     return true
 }
 
@@ -168,6 +172,21 @@ fun SingBoxOptions.Rule_DefaultOptions.checkEmpty(): Boolean {
     if (port?.isNotEmpty() == true) return false
     if (port_range?.isNotEmpty() == true) return false
     if (source_ip_cidr?.isNotEmpty() == true) return false
+    if (source_port?.isNotEmpty() == true) return false
+    if (source_port_range?.isNotEmpty() == true) return false
+    if (network?.isNotEmpty() == true) return false
+    if (protocol?.isNotEmpty() == true) return false
+    if (clash_mode?.isNotEmpty() == true) return false
+    if (client?.isNotEmpty() == true) return false
+    if (ip_version != null && ip_version > 0) return false
+    if (ip_is_private == true) return false
+    if (source_ip_is_private == true) return false
+    if (network_type?.isNotEmpty() == true) return false
+    if (wifi_ssid?.isNotEmpty() == true) return false
+    if (wifi_bssid?.isNotEmpty() == true) return false
+    if (network_is_expensive == true) return false
+    if (network_is_constrained == true) return false
+    if (!tcp_prefix.isNullOrBlank()) return false
     //
     if (!_hack_custom_config.isNullOrBlank()) return false
     return true

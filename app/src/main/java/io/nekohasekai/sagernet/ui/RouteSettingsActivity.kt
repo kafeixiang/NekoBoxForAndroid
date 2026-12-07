@@ -80,6 +80,7 @@ class RouteSettingsActivity(
         DataStore.routeNetworkIsExpensive = networkIsExpensive
         DataStore.routeNetworkIsConstrained = networkIsConstrained
         DataStore.routeTcpPrefix = tcpPrefix
+        DataStore.routeClashMode = clashMode
         DataStore.routeOutboundRule = outbound
         DataStore.routeOutbound = when (outbound) {
             0L -> 0
@@ -114,6 +115,7 @@ class RouteSettingsActivity(
         networkIsExpensive = DataStore.routeNetworkIsExpensive
         networkIsConstrained = DataStore.routeNetworkIsConstrained
         tcpPrefix = DataStore.routeTcpPrefix
+        clashMode = DataStore.routeClashMode
         outbound = when (DataStore.routeOutbound) {
             0 -> 0L
             1 -> -1L
@@ -243,6 +245,7 @@ class RouteSettingsActivity(
     companion object {
         const val EXTRA_ROUTE_ID = "id"
         const val EXTRA_PACKAGE_NAME = "pkg"
+        const val EXTRA_RULE_DRAFT = "ruleDraft"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -256,10 +259,16 @@ class RouteSettingsActivity(
 
         if (savedInstanceState == null) {
             val editingId = intent.getLongExtra(EXTRA_ROUTE_ID, 0L)
+            @Suppress("DEPRECATION")
+            val draftRule = intent.getParcelableExtra<RuleEntity>(EXTRA_RULE_DRAFT)
             DataStore.editingId = editingId
             runOnDefaultDispatcher {
                 if (editingId == 0L) {
-                    init(intent.getStringExtra(EXTRA_PACKAGE_NAME))
+                    if (draftRule != null) {
+                        draftRule.init()
+                    } else {
+                        init(intent.getStringExtra(EXTRA_PACKAGE_NAME))
+                    }
                 } else {
                     val ruleEntity = SagerDatabase.rulesDao.getById(editingId)
                     if (ruleEntity == null) {
@@ -276,7 +285,18 @@ class RouteSettingsActivity(
                         .replace(R.id.settings, MyPreferenceFragmentCompat())
                         .commit()
 
-                    DataStore.dirty = false
+                    val hasDraftCondition = draftRule != null && (
+                        draftRule.domains.isNotBlank() ||
+                            draftRule.ip.isNotBlank() ||
+                            draftRule.port.isNotBlank() ||
+                            draftRule.source.isNotBlank() ||
+                            draftRule.sourcePort.isNotBlank() ||
+                            draftRule.network.isNotBlank() ||
+                            draftRule.protocol.isNotBlank() ||
+                            draftRule.packages.isNotEmpty() ||
+                            draftRule.clashMode.isNotBlank()
+                        )
+                    DataStore.dirty = hasDraftCondition
                     DataStore.profileCacheStore.registerChangeListener(this@RouteSettingsActivity)
                 }
             }

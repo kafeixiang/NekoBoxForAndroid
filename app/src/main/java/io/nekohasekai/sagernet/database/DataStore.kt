@@ -88,6 +88,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var appTLSVersion by configurationStore.string(Key.APP_TLS_VERSION)
     var enableClashAPI by configurationStore.boolean(Key.ENABLE_CLASH_API)
+    var clashMode by configurationStore.string(Key.CLASH_MODE) { "Rule" }
     var showBottomBar by configurationStore.boolean(Key.SHOW_BOTTOM_BAR)
     var confirmProfileDelete by configurationStore.boolean(Key.CONFIRM_PROFILE_DELETE) { true }
     var groupLayoutMode by configurationStore.stringToInt(Key.GROUP_LAYOUT_MODE) { 0 }
@@ -174,6 +175,10 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var profileTrafficStatistics by configurationStore.boolean(Key.PROFILE_TRAFFIC_STATISTICS) { true }
 
     var yacdURL by configurationStore.string("yacdURL") { "http://127.0.0.1:9090/ui" }
+    var enableNativeDashboard by configurationStore.boolean(Key.ENABLE_NATIVE_DASHBOARD) { true }
+    var nativeDashboardPort by configurationStore.stringToInt(Key.NATIVE_DASHBOARD_PORT) { 9095 }
+    var nativeDashboardURL by configurationStore.string("nativeDashboardURL") { "http://127.0.0.1:9095/#/setup?hostname=127.0.0.1&port=9095&type=sing-box" }
+    var dashboardHiddenWidgets by configurationStore.string("dashboardHiddenWidgets") { "" }
 
     // Auto-switch timeout settings
     var enableAutoSwitchTimeout by configurationStore.boolean(Key.ENABLE_AUTO_SWITCH_TIMEOUT) { false }
@@ -279,6 +284,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var routeNetworkIsExpensive by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_EXPENSIVE)
     var routeNetworkIsConstrained by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_CONSTRAINED)
     var routeTcpPrefix by profileCacheStore.string(Key.ROUTE_TCP_PREFIX)
+    var routeClashMode by profileCacheStore.string(Key.ROUTE_CLASH_MODE)
     var routeOutbound by profileCacheStore.stringToInt(Key.ROUTE_OUTBOUND)
     var routeOutboundRule by profileCacheStore.long(Key.ROUTE_OUTBOUND + "Long")
     var routePackages by profileCacheStore.string(Key.ROUTE_PACKAGES)

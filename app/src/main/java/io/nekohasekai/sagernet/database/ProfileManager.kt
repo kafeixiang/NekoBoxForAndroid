@@ -204,6 +204,24 @@ object ProfileManager {
                     outbound = -2
                 )
             )
+            createRule(
+                RuleEntity(
+                    name = app.getString(R.string.route_clash_mode, RuleEntity.MODE_GLOBAL),
+                    clashMode = RuleEntity.MODE_GLOBAL,
+                    outbound = 0L,
+                    enabled = false,
+                ),
+                false,
+            )
+            createRule(
+                RuleEntity(
+                    name = app.getString(R.string.route_clash_mode, RuleEntity.MODE_DIRECT),
+                    clashMode = RuleEntity.MODE_DIRECT,
+                    outbound = -1L,
+                    enabled = false,
+                ),
+                false,
+            )
             val fuckedCountry = mutableListOf("cn:中国")
             if (Locale.getDefault().country != Locale.CHINA.country) {
                 // 非中文用户

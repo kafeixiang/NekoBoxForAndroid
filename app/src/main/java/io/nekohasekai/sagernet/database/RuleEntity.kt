@@ -53,7 +53,14 @@ data class RuleEntity(
     var networkIsConstrained: Boolean = false,
     @ColumnInfo(defaultValue = "")
     var tcpPrefix: String = "",
+    @ColumnInfo(defaultValue = "")
+    var clashMode: String = "",
 ) : Parcelable {
+
+    companion object {
+        const val MODE_DIRECT = "direct"
+        const val MODE_GLOBAL = "global"
+    }
 
     fun displayName(): String {
         return name.takeIf { it.isNotBlank() } ?: "Rule $id"
@@ -82,6 +89,7 @@ data class RuleEntity(
         if (networkIsExpensive) summary += "[expensive net]\n"
         if (networkIsConstrained) summary += "[constrained net]\n"
         if (tcpPrefix.isNotBlank()) summary += "tcp prefix: $tcpPrefix\n"
+        if (clashMode.isNotBlank()) summary += "clashMode: $clashMode\n"
         if (invert) summary += "[invert]\n"
         if (packages.isNotEmpty()) summary += app.getString(
             R.string.apps_message, packages.size

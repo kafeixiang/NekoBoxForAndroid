@@ -119,7 +119,7 @@ class MainActivity : ThemedActivity(),
             onNewIntent(intent)
         }
 
-        refreshNavMenu(DataStore.enableClashAPI)
+        refreshNavMenu(DataStore.enableClashAPI, DataStore.enableNativeDashboard)
 
         // sdk 33 notification
         if (Build.VERSION.SDK_INT >= 33) {
@@ -157,9 +157,10 @@ class MainActivity : ThemedActivity(),
         }
     }
 
-    fun refreshNavMenu(clashApi: Boolean) {
+    fun refreshNavMenu(clashApi: Boolean, nativeDashboard: Boolean = DataStore.enableNativeDashboard) {
         if (::navigation.isInitialized) {
             navigation.menu.findItem(R.id.nav_traffic)?.isVisible = clashApi
+            navigation.menu.findItem(R.id.nav_native_dashboard)?.isVisible = nativeDashboard
         }
     }
 
@@ -368,6 +369,7 @@ class MainActivity : ThemedActivity(),
             R.id.nav_route -> displayFragment(RouteFragment())
             R.id.nav_settings -> displayFragment(SettingsFragment())
             R.id.nav_traffic -> displayFragment(WebviewFragment())
+            R.id.nav_native_dashboard -> displayFragment(NativeDashboardFragment())
             R.id.nav_tools -> displayFragment(ToolsFragment())
             R.id.nav_logcat -> displayFragment(LogcatFragment())
             R.id.nav_about -> displayFragment(AboutFragment())
@@ -383,6 +385,7 @@ class MainActivity : ThemedActivity(),
         animate: Boolean = false,
     ) {
         DataStore.serviceState = state
+        io.nekohasekai.sagernet.api.DashboardDaemonClient.onServiceStateChanged(state.connected)
 
         binding.fab.changeState(state, DataStore.serviceState, animate)
         binding.stats.changeState(state)
@@ -425,6 +428,7 @@ class MainActivity : ThemedActivity(),
     // ONLY do UI update here, write DB in bg process
     override fun cbSpeedUpdate(stats: SpeedDisplayData) {
         binding.stats.updateSpeed(stats.txRateProxy, stats.rxRateProxy)
+        io.nekohasekai.sagernet.api.DashboardDaemonClient.onSpeedUpdate(stats)
     }
 
     override fun cbTrafficUpdate(data: TrafficData) {

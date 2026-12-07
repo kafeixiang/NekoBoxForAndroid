@@ -16,6 +16,12 @@
 
         <item name="cardElevatedSurfaceColor">@color/card_elevated_pink</item>
 
+        <item name="colorSecondaryContainer">?colorMaterial100</item>
+        <item name="colorOnSecondaryContainer">?primaryOrTextPrimary</item>
+        <item name="colorTertiary">?colorPrimary</item>
+        <item name="colorSurfaceVariant">?colorMaterial100</item>
+        <item name="colorOnSurfaceVariant">?primaryOrTextPrimary</item>
+
         <item name="accentOrTextSecondary">?colorAccent</item>
         <item name="accentOrTextPrimary">?colorAccent</item>
         <item name="primaryOrTextSecondary">?colorPrimary</item>

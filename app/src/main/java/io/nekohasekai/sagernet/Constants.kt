@@ -190,6 +190,7 @@ object Key {
     const val ROUTE_NETWORK_IS_EXPENSIVE = "routeNetworkIsExpensive"
     const val ROUTE_NETWORK_IS_CONSTRAINED = "routeNetworkIsConstrained"
     const val ROUTE_TCP_PREFIX = "routeTcpPrefix"
+    const val ROUTE_CLASH_MODE = "routeClashMode"
     const val ROUTE_OUTBOUND = "routeOutbound"
     const val ROUTE_PACKAGES = "routePackages"
 
@@ -246,6 +247,9 @@ object Key {
 
     const val APP_TLS_VERSION = "appTLSVersion"
     const val ENABLE_CLASH_API = "enableClashAPI"
+    const val CLASH_MODE = "clashMode"
+    const val ENABLE_NATIVE_DASHBOARD = "enableNativeDashboard"
+    const val NATIVE_DASHBOARD_PORT = "nativeDashboardPort"
 
     const val WEBDAV_SERVER = "webdavServer"
     const val WEBDAV_USERNAME = "webdavUsername"

@@ -25,6 +25,7 @@ import (
 type boxPlatformInterfaceWrapper struct {
 	networkManager adapter.NetworkManager
 	monitor        *platformDefaultInterfaceMonitor
+	myTunAddress   []netip.Addr
 }
 
 var _ adapter.PlatformInterface = (*boxPlatformInterfaceWrapper)(nil)
@@ -81,7 +82,19 @@ func (w *boxPlatformInterfaceWrapper) OpenInterface(options *tun.Options, platfo
 		return nil, fmt.Errorf("syscall.Dup: %v", err)
 	}
 	options.FileDescriptor = int(tunFd)
+	w.myTunAddress = myTunAddress(options)
 	return tun.New(*options)
+}
+
+func myTunAddress(options *tun.Options) []netip.Addr {
+	addresses := make([]netip.Addr, 0, len(options.Inet4Address)+len(options.Inet6Address))
+	for _, prefix := range options.Inet4Address {
+		addresses = append(addresses, prefix.Addr())
+	}
+	for _, prefix := range options.Inet6Address {
+		addresses = append(addresses, prefix.Addr())
+	}
+	return addresses
 }
 
 func (w *boxPlatformInterfaceWrapper) ProcessPlatformOptions(options option.TunPlatformOptions) error {
@@ -174,6 +187,7 @@ func (w *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindC
 	return &adapter.ConnectionOwner{
 		UserId:       uid,
 		PackageNames: packageNames,
+		ProcessPaths: packageNames,
 	}, nil
 }
 
@@ -194,7 +208,13 @@ func (w *boxPlatformInterfaceWrapper) CancelNotification(identifier string, type
 }
 
 func (w *boxPlatformInterfaceWrapper) MyInterfaceAddress() []netip.Addr {
-	return nil
+	if len(w.myTunAddress) > 0 {
+		return w.myTunAddress
+	}
+	return []netip.Addr{
+		netip.MustParseAddr("172.19.0.1"),
+		netip.MustParseAddr("fdfe:dcba:9876::1"),
+	}
 }
 
 func (w *boxPlatformInterfaceWrapper) UsePlatformNeighborResolver() bool {
