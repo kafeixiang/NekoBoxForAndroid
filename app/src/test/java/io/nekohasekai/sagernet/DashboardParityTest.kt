@@ -6,6 +6,10 @@ import io.nekohasekai.sagernet.api.DaemonConnectionTracker
 import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
+import io.nekohasekai.sagernet.fmt.isLocalTcpPortAvailable
+import io.nekohasekai.sagernet.fmt.pickAvailableLocalTcpPort
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 import io.nekohasekai.sagernet.ui.ConnectionField
 import io.nekohasekai.sagernet.ui.createRouteDraft
 import moe.matsuri.nb4a.SingBoxOptions
@@ -265,5 +269,28 @@ class DashboardParityTest {
         // Running + interactive auth -> both reauthenticate and logout
         assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canReauthenticate)
         assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canLogout)
+    }
+
+    @Test
+    fun localTcpPortFallback_skipsOccupiedAndExcludedPorts() {
+        ServerSocket().use { occupied ->
+            occupied.reuseAddress = true
+            occupied.bind(InetSocketAddress("127.0.0.1", 0))
+            val busyPort = occupied.localPort
+
+            assertFalse(isLocalTcpPortAvailable(busyPort))
+            val fallback = pickAvailableLocalTcpPort(busyPort)
+            assertTrue(fallback > 0)
+            assertTrue(fallback != busyPort)
+            assertTrue(isLocalTcpPortAvailable(fallback))
+
+            val excludedFallback = pickAvailableLocalTcpPort(
+                preferredPort = busyPort,
+                excludePorts = setOf(fallback),
+            )
+            assertTrue(excludedFallback > 0)
+            assertTrue(excludedFallback != busyPort)
+            assertTrue(excludedFallback != fallback)
+        }
     }
 }

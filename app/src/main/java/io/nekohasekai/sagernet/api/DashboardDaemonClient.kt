@@ -359,7 +359,7 @@ object DashboardDaemonClient {
         onStreamUnavailable: (suspend () -> Unit)? = null,
     ) {
         while (currentCoroutineContext().isActive && DataStore.serviceState.connected) {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/$methodPath"
             var unavailable = false
             try {
@@ -448,7 +448,7 @@ object DashboardDaemonClient {
     }
 
     private suspend fun pollTrafficLoop() {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val trafficUrl = "http://127.0.0.1:$port/traffic"
 
         while (currentCoroutineContext().isActive) {
@@ -472,7 +472,7 @@ object DashboardDaemonClient {
     }
 
     private suspend fun pollMemoryLoop() = withContext(Dispatchers.IO) {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val memoryUrl = "http://127.0.0.1:$port/memory"
         val memoryStreamClient = OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -565,7 +565,7 @@ object DashboardDaemonClient {
     }
 
     private fun pollConnectionsOnceHttp() {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val url = "http://127.0.0.1:$port/connections"
         try {
             val req = Request.Builder().url(url).build()
@@ -697,7 +697,7 @@ object DashboardDaemonClient {
     }
 
     suspend fun pollProxiesOnce() = withContext(Dispatchers.IO) {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val url = "http://127.0.0.1:$port/proxies"
         try {
             val req = Request.Builder().url(url).build()
@@ -793,7 +793,7 @@ object DashboardDaemonClient {
                 continue
             }
             var streamFailed = false
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/SubscribeClashMode"
             try {
                 val request = Request.Builder()
@@ -846,7 +846,7 @@ object DashboardDaemonClient {
 
         // 1. Primary: sing-box gRPC StartedService.GetClashModeStatus (exact parity with husi)
         if (DataStore.enableNativeDashboard) {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/GetClashModeStatus"
             try {
                 val request = Request.Builder()
@@ -883,7 +883,7 @@ object DashboardDaemonClient {
 
         // 2. Fallback: sing-box Clash API GET /configs (mode-list & mode)
         try {
-            val clashUrl = "http://127.0.0.1:9090/configs"
+            val clashUrl = "http://127.0.0.1:${DataStore.effectiveClashPort()}/configs"
             val req = Request.Builder().url(clashUrl).build()
             shortHttpClient.newCall(req).execute().use { resp ->
                 val text = resp.body?.string()
@@ -918,7 +918,7 @@ object DashboardDaemonClient {
 
         // 1. Primary: native daemon StartedService.SetClashMode (exact parity with husi)
         if (DataStore.enableNativeDashboard) {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/SetClashMode"
             try {
                 val frame = DaemonProto.buildSetClashModeRequest(mode)
@@ -939,7 +939,7 @@ object DashboardDaemonClient {
         // 2. Fallback: sing-box Clash API PATCH /configs
         if (!success) {
             try {
-                val clashUrl = "http://127.0.0.1:9090/configs"
+                val clashUrl = "http://127.0.0.1:${DataStore.effectiveClashPort()}/configs"
                 val json = JSONObject().put("mode", mode).toString()
                 val req = Request.Builder()
                     .url(clashUrl)
@@ -1072,7 +1072,7 @@ object DashboardDaemonClient {
 
     suspend fun closeAllConnections(): Boolean = withContext(Dispatchers.IO) {
         if (DataStore.enableNativeDashboard) {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             try {
                 val request = Request.Builder()
                     .url("http://127.0.0.1:$port/daemon.StartedService/CloseAllConnections")
@@ -1085,7 +1085,7 @@ object DashboardDaemonClient {
                 }
             } catch (_: Exception) {}
         }
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val url = "http://127.0.0.1:$port/connections"
         try {
             val req = Request.Builder().url(url).delete().build()
@@ -1097,7 +1097,7 @@ object DashboardDaemonClient {
 
     suspend fun closeConnection(id: String): Boolean = withContext(Dispatchers.IO) {
         if (DataStore.enableNativeDashboard) {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             try {
                 val frame = DaemonProto.buildCloseConnectionRequest(id)
                 val request = Request.Builder()
@@ -1111,7 +1111,7 @@ object DashboardDaemonClient {
                 }
             } catch (_: Exception) {}
         }
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val url = "http://127.0.0.1:$port/connections/$id"
         try {
             val req = Request.Builder().url(url).delete().build()
@@ -1126,7 +1126,7 @@ object DashboardDaemonClient {
     suspend fun testProxyDelay(proxyName: String): Int = triggerSingleProxyTest(proxyName)
 
     suspend fun selectOutbound(groupName: String, outboundName: String): Boolean = withContext(Dispatchers.IO) {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val url = "http://127.0.0.1:$port/proxies/$groupName"
         try {
             val json = JSONObject().put("name", outboundName)
@@ -1148,7 +1148,7 @@ object DashboardDaemonClient {
     }
 
     suspend fun clearFixedProxy(groupName: String): Boolean = withContext(Dispatchers.IO) {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val encoded = java.net.URLEncoder.encode(groupName, "UTF-8")
         try {
             val req1 = Request.Builder().url("http://127.0.0.1:$port/proxies/$encoded/fixed").delete().build()
@@ -1234,7 +1234,7 @@ object DashboardDaemonClient {
         proxyName: String,
         timeout: Int = 10000,
     ): Int = withContext(Dispatchers.IO) {
-        val port = 9090
+        val port = DataStore.effectiveClashPort()
         val encodedProxy = java.net.URLEncoder.encode(proxyName, "UTF-8")
         val candidateUrls = getCandidateTestUrls()
 
@@ -1414,7 +1414,7 @@ object DashboardDaemonClient {
 
     suspend fun setTailscaleExitNode(tag: String, exitNodeStableIdOrName: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/SetTailscaleExitNode"
             val frame = DaemonProto.buildSetTailscaleExitNodeRequest(tag, exitNodeStableIdOrName)
             val request = Request.Builder()
@@ -1435,7 +1435,7 @@ object DashboardDaemonClient {
 
     suspend fun tailscaleLogout(tag: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/TailscaleLogout"
             val frame = DaemonProto.buildTailscaleLogoutRequest(tag)
             val request = Request.Builder()
@@ -1453,7 +1453,7 @@ object DashboardDaemonClient {
 
     suspend fun tailscaleReauthenticate(tag: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val port = DataStore.nativeDashboardPort
+            val port = DataStore.effectiveDashboardPort()
             val url = "http://127.0.0.1:$port/daemon.StartedService/TailscaleReauthenticate"
             val frame = DaemonProto.buildTailscaleReauthenticateRequest(tag)
             val request = Request.Builder()
