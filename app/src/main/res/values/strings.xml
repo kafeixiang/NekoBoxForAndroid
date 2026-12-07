@@ -656,6 +656,8 @@
     <string name="auto_switch_timeout_summary">Automatically switch to the next configuration if timeout occurs</string>
     <string name="auto_switch_timeout_duration">Timeout Duration (seconds)</string>
     <string name="custom_rules_provider">Custom</string>
+    <string name="rules_geosite_url">geosite URL</string>
+    <string name="rules_geoip_url">geoip URL</string>
 
     <!-- Snell Protocol -->
     <string name="action_snell">Snell</string>
@@ -916,5 +918,16 @@
     <string name="hysteria_realm_port_mapping_sum">Maintain port mapping on local gateway to improve hole punching</string>
     <string name="hysteria_realm_port_mapping_timeout">Port Mapping Timeout (s)</string>
     <string name="hysteria_realm_port_mapping_lifetime">Port Mapping Lease Lifetime (s)</string>
+
+    <string name="action_selector" translatable="false">Selector</string>
+    <string name="action_urltest" translatable="false">URLTest</string>
+    <string name="action_balancer" translatable="false">Balancer</string>
+    <string name="management">Management</string>
+    <string name="proxy_set">Proxy Set</string>
+    <string name="proxy_set_settings">Proxy Set Settings</string>
+    <string name="interrupt_exist_connections">Interrupt Exist Connections</string>
+    <string name="urltest_interval">URLTest Interval</string>
+    <string name="idle_timeout">IDLE Timeout</string>
+    <string name="urltest_tolerance">Tolerance</string>
 
 </resources>
