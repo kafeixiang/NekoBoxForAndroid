@@ -83,6 +83,7 @@ fun parseAnytls(url: String): AnyTLSBean {
         "invalid anytls link $url"
     )
     return AnyTLSBean().apply {
+        initializeDefaultValues()
         serverAddress = link.host
         serverPort = link.port
         name = link.fragment

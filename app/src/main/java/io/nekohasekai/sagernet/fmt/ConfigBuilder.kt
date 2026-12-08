@@ -964,6 +964,23 @@ fun buildConfig(
                             }
                         }
                         if (rule.clashMode.isNotBlank()) clash_mode = rule.clashMode
+                        if (rule.wifiSsid.isNotBlank()) wifi_ssid = rule.wifiSsid.listByLineOrComma()
+                        if (rule.wifiBssid.isNotBlank()) wifi_bssid = rule.wifiBssid.listByLineOrComma()
+                        if (rule.networkType.isNotBlank()) network_type = listOf(rule.networkType)
+                        if (rule.networkIsExpensive) network_is_expensive = true
+                        if (rule.networkIsConstrained) network_is_constrained = true
+                        if (rule.sourceIpIsPrivate) source_ip_is_private = true
+                        if (rule.source.isNotBlank()) source_ip_cidr = rule.source.listByLineOrComma()
+                        if (rule.sourcePort.isNotBlank()) {
+                            val sp = mutableListOf<Int>()
+                            val spr = mutableListOf<String>()
+                            rule.sourcePort.listByLineOrComma().forEach {
+                                if (it.contains(":")) spr.add(it) else it.toIntOrNull()?.let(sp::add)
+                            }
+                            if (sp.isNotEmpty()) source_port = sp
+                            if (spr.isNotEmpty()) source_port_range = spr
+                        }
+                        if (rule.protocol.isNotBlank()) protocol = rule.protocol.listByLineOrComma()
                     }
                 }
 
@@ -990,6 +1007,12 @@ fun buildConfig(
                             -2L -> {
                                 userDNSRuleList += makeDnsRuleObj().apply {
                                     action = "reject"
+                                    if (rule.rejectMethod.isNotBlank() && rule.rejectMethod != "default") {
+                                        method = rule.rejectMethod
+                                    }
+                                    if (rule.rejectNoDrop && rule.rejectMethod != "drop") {
+                                        no_drop = true
+                                    }
                                 }
                             }
                         }
@@ -998,6 +1021,12 @@ fun buildConfig(
                     RuleEntity.ACTION_REJECT -> {
                         userDNSRuleList += makeDnsRuleObj().apply {
                             action = "reject"
+                            if (rule.rejectMethod.isNotBlank() && rule.rejectMethod != "default") {
+                                method = rule.rejectMethod
+                            }
+                            if (rule.rejectNoDrop && rule.rejectMethod != "drop") {
+                                no_drop = true
+                            }
                         }
                     }
                 }

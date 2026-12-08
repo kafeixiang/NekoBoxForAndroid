@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.fmt.trusttunnel
 
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.fmt.v2ray.normalizeCertSha256Pins
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.SingBoxOptions.Outbound_TrustTunnelOptions
 import moe.matsuri.nb4a.utils.listByLineOrComma
@@ -10,6 +11,7 @@ fun parseTrustTunnel(link: String): TrustTunnelBean {
     val url = TrustTunnelLink.parse(link)
     val (host, port) = checkNotNull(splitAddress(url.addresses.first()))
     return TrustTunnelBean().apply {
+        initializeDefaultValues()
         serverAddress = host
         serverPort = checkNotNull(port.toIntOrNull())
         sni = url.customSni
@@ -65,6 +67,12 @@ fun buildSingBoxOutboundTrustTunnelBean(bean: TrustTunnelBean): Outbound_TrustTu
             }
             if (!bean.certificates.isNullOrBlank()) {
                 certificate = bean.certificates
+            }
+            if (!bean.certificateSha256.isNullOrBlank()) {
+                certificate_sha256 = normalizeCertSha256Pins(bean.certificateSha256).takeIf { it.isNotEmpty() }
+            }
+            if (!bean.certPublicKeySha256.isNullOrBlank()) {
+                certificate_public_key_sha256 = normalizeCertSha256Pins(bean.certPublicKeySha256).takeIf { it.isNotEmpty() }
             }
             if (!bean.utlsFingerprint.isNullOrBlank()) {
                 utls = SingBoxOptions.OutboundUTLSOptions().apply {
