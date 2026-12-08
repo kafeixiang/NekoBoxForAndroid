@@ -1457,6 +1457,22 @@ public class SingBoxOptions {
 
         public Boolean race;
 
+        public Boolean source_ip_is_private;
+
+        public List<String> network_type;
+
+        public Boolean network_is_expensive;
+
+        public Boolean network_is_constrained;
+
+        public List<String> wifi_ssid;
+
+        public List<String> wifi_bssid;
+
+        public String method;
+
+        public Boolean no_drop;
+
     }
 
     public static class ShadowsocksInboundOptions extends SingBoxOption {
@@ -5336,6 +5352,22 @@ public class SingBoxOptions {
         public Boolean ip_accept_any;
 
         public Boolean race;
+
+        public Boolean source_ip_is_private;
+
+        public List<String> network_type;
+
+        public Boolean network_is_expensive;
+
+        public Boolean network_is_constrained;
+
+        public List<String> wifi_ssid;
+
+        public List<String> wifi_bssid;
+
+        public String method;
+
+        public Boolean no_drop;
 
     }
 

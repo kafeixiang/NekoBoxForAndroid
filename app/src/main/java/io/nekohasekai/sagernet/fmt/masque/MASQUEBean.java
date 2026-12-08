@@ -90,6 +90,11 @@ public class MASQUEBean extends AbstractBean {
     }
 
     @Override
+    public boolean canTCPing() {
+        return false;
+    }
+
+    @Override
     public boolean canMapping() {
         return false;
     }

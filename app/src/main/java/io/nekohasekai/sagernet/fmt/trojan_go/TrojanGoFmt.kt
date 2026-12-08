@@ -249,17 +249,17 @@ fun JSONObject.parseTrojanGo(): TrojanGoBean {
                 password = pass[0] as String
             }
         }
-        optJSONArray("ssl")?.apply {
+        optJSONObject("ssl")?.apply {
             sni = optString("sni", sni)
         }
-        optJSONArray("websocket")?.apply {
+        optJSONObject("websocket")?.apply {
             if (optBoolean("enabled", false)) {
                 type = "ws"
                 host = optString("host", host)
                 path = optString("path", path)
             }
         }
-        optJSONArray("shadowsocks")?.apply {
+        optJSONObject("shadowsocks")?.apply {
             if (optBoolean("enabled", false)) {
                 encryption = "ss;${optString("method", "")}:${optString("password", "")}"
             }

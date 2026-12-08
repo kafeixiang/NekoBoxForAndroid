@@ -317,7 +317,7 @@ object RawUpdater : GroupUpdater() {
                                             ssPlugin.apply {
                                                 add("v2ray-plugin")
                                                 add("mode=" + (opts["mode"]?.toString() ?: ""))
-                                                if (opts["mode"]?.toString() == "true") add("tls")
+                                                if (opts["tls"]?.toString() == "true") add("tls")
                                                 add("host=" + (opts["host"]?.toString() ?: ""))
                                                 add("path=" + (opts["path"]?.toString() ?: ""))
                                                 if (opts["mux"]?.toString() == "true") add("mux=8")
@@ -630,7 +630,7 @@ object RawUpdater : GroupUpdater() {
                                         }
                                     }
 
-                                    "xhttp-opts" -> if (bean.isVLESS && bean.type == "xhttp") {
+                                    "xhttp-opts" -> if (bean.isVLESS) {
                                         (opt.value as? Map<String, Any?>)?.also { xhttpOpts ->
                                             xhttpOpts["host"]?.toString()?.let {
                                                 bean.host = it
@@ -824,13 +824,11 @@ object RawUpdater : GroupUpdater() {
                                     "recv-window-conn" -> {
                                         val v = opt.value.toString().toIntOrNull() ?: 0
                                         bean.connectionReceiveWindow = v
-                                        bean.streamReceiveWindow = v
                                     }
 
                                     "recv-window" -> {
                                         val v = opt.value.toString().toIntOrNull() ?: 0
                                         bean.streamReceiveWindow = v
-                                        bean.connectionReceiveWindow = v
                                     }
 
                                     "hop-interval" -> bean.hopInterval =
@@ -961,10 +959,11 @@ object RawUpdater : GroupUpdater() {
                                 }
                             }
                             if (ip.isNotBlank()) {
-                                bean.serverAddress = ip
-                                if (bean.sni.isNullOrBlank() && !bean.serverAddress.isNullOrBlank() && !bean.serverAddress.isIpAddress()) {
-                                    bean.sni = bean.serverAddress
+                                val origHost = bean.serverAddress
+                                if (bean.sni.isNullOrBlank() && !origHost.isNullOrBlank() && !origHost.isIpAddress()) {
+                                    bean.sni = origHost
                                 }
+                                bean.serverAddress = ip
                             }
                             proxies.add(bean)
                         }
@@ -1255,50 +1254,49 @@ object RawUpdater : GroupUpdater() {
                     return listOf(json.parseTrojanGo())
                 }
 
-                json.has("outbounds") -> {
-                    return json.getJSONArray("outbounds")
-                        .filterIsInstance<JSONObject>()
-                        .mapNotNull {
-                            val ty = it.getStr("type")
-                            if (ty == null || ty == "" ||
-                                ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest"
-                            ) {
-                                null
-                            } else {
-                                it
+                json.has("outbounds") || json.has("endpoints") -> {
+                    val result = mutableListOf<AbstractBean>()
+                    if (json.has("outbounds")) {
+                        json.getJSONArray("outbounds")
+                            .filterIsInstance<JSONObject>()
+                            .mapNotNull {
+                                val ty = it.getStr("type")
+                                if (ty == null || ty == "" ||
+                                    ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest"
+                                ) {
+                                    null
+                                } else {
+                                    it
+                                }
+                            }.mapTo(result) {
+                                ConfigBean().apply {
+                                    applyDefaultValues()
+                                    type = 1
+                                    config = it.toStringPretty()
+                                    name = it.getStr("tag")
+                                    (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+                                    (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
+                                }
                             }
-                        }.map {
-                            ConfigBean().apply {
-                                applyDefaultValues()
-                                type = 1
-                                config = it.toStringPretty()
-                                name = it.getStr("tag")
-                                (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
-                                (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
+                    }
+                    if (json.has("endpoints")) {
+                        json.getJSONArray("endpoints")
+                            .filterIsInstance<JSONObject>()
+                            .mapNotNull {
+                                val ty = it.getStr("type")
+                                if (ty == null || ty == "") null else it
+                            }.mapTo(result) {
+                                ConfigBean().apply {
+                                    applyDefaultValues()
+                                    type = 1
+                                    config = it.toStringPretty()
+                                    name = it.getStr("tag")
+                                    (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+                                    (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
+                                }
                             }
-                        }
-                }
-
-                json.has("endpoints") -> {
-                    return json.getJSONArray("endpoints")
-                        .filterIsInstance<JSONObject>()
-                        .mapNotNull {
-                            val ty = it.getStr("type")
-                            if (ty == null || ty == "") {
-                                null
-                            } else {
-                                it
-                            }
-                        }.map {
-                            ConfigBean().apply {
-                                applyDefaultValues()
-                                type = 1
-                                config = it.toStringPretty()
-                                name = it.getStr("tag")
-                                (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
-                                (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
-                            }
-                        }
+                    }
+                    return result
                 }
 
                 json.has("server") && json.has("server_port") -> {

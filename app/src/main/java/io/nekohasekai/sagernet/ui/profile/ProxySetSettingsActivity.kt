@@ -239,11 +239,13 @@ class ProxySetSettingsActivity :
             val toIndex = to - 1
             val item = proxyList.removeAt(fromIndex)
             proxyList.add(toIndex, item)
+            DataStore.dirty = true
             notifyItemMoved(from, to)
         }
 
         fun remove(position: Int) {
             proxyList.removeAt(position - 1)
+            DataStore.dirty = true
             notifyItemRemoved(position)
         }
 

@@ -8,11 +8,20 @@ import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
+import io.nekohasekai.sagernet.fmt.juicity.JuicityBean
+import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean
+import io.nekohasekai.sagernet.fmt.openconnect.OpenConnectBean
+import io.nekohasekai.sagernet.fmt.openvpn.OpenVPNBean
+import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.trojan_go.TrojanGoBean
+import io.nekohasekai.sagernet.fmt.trusttunnel.TrustTunnelBean
+import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
 import io.nekohasekai.sagernet.fmt.v2ray.isTLS
+import moe.matsuri.nb4a.proxy.anytls.AnyTLSBean
+import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSBean
 import io.nekohasekai.sagernet.ktx.*
 import kotlinx.coroutines.*
 import java.net.Inet4Address
@@ -112,6 +121,33 @@ abstract class GroupUpdater {
                 }
                 is HysteriaBean -> {
                     if (sni.isBlank()) sni = bean.serverAddress
+                }
+                is AnyTLSBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
+                }
+                is TuicBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
+                }
+                is JuicityBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
+                }
+                is ShadowQUICBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
+                }
+                is TrustTunnelBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
+                }
+                is MASQUEBean -> {
+                    if (serverName.isNullOrBlank()) serverName = bean.serverAddress
+                }
+                is OpenConnectBean -> {
+                    if (tlsServerName.isNullOrBlank()) tlsServerName = bean.serverAddress
+                }
+                is OpenVPNBean -> {
+                    if (serverName.isNullOrBlank()) serverName = bean.serverAddress
+                }
+                is ShadowTLSBean -> {
+                    if (sni.isNullOrBlank()) sni = bean.serverAddress
                 }
             }
 
