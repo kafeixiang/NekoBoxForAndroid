@@ -7,8 +7,10 @@ import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
 import io.nekohasekai.sagernet.api.OpenConnectEndpointStatus
 import io.nekohasekai.sagernet.api.OpenVPNEndpointStatus
+import io.nekohasekai.sagernet.api.ProxyGroupItem
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
 import io.nekohasekai.sagernet.api.TailscalePeer
+import io.nekohasekai.sagernet.ui.sortProxyGroupNodes
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.isLocalTcpPortAvailable
@@ -385,6 +387,99 @@ class DashboardParityTest {
         assertTrue(pingResp.isDirect)
         assertEquals("198.51.100.10:41641", pingResp.endpoint)
         assertEquals("tok", pingResp.derpRegionCode)
+    }
+
+    @Test
+    fun daemonStatusAndGroupsProto_decodesAndPopulatesStateWithoutClashApi() {
+        val statusOut = ByteArrayOutputStream()
+        writeInt(statusOut, 1, 64L * 1024 * 1024) // memory
+        writeInt(statusOut, 2, 128L) // real goroutines
+        writeInt(statusOut, 3, 5L)
+        writeInt(statusOut, 4, 7L)
+        writeInt(statusOut, 5, 1L) // trafficAvailable
+        writeInt(statusOut, 6, 1500L) // uplink
+        writeInt(statusOut, 7, 4500L) // downlink
+        writeInt(statusOut, 8, 10000L) // uplinkTotal
+        writeInt(statusOut, 9, 50000L) // downlinkTotal
+
+        val parsedStatus = DaemonProto.parseStatus(statusOut.toByteArray())
+        assertEquals(64L * 1024 * 1024, parsedStatus.memory)
+        assertEquals(128, parsedStatus.goroutines)
+        assertTrue(parsedStatus.trafficAvailable)
+        assertEquals(1500L, parsedStatus.uplink)
+        assertEquals(4500L, parsedStatus.downlink)
+
+        DashboardDaemonClient.applyDaemonStatus(parsedStatus)
+        assertEquals(64L * 1024 * 1024, DashboardDaemonClient.memoryInUse.value)
+        assertEquals(128, DashboardDaemonClient.goroutinesCount.value)
+        assertEquals(1500L, DashboardDaemonClient.liveUploadSpeed.value)
+        assertEquals(4500L, DashboardDaemonClient.liveDownloadSpeed.value)
+
+        // Groups & OutboundList proto decoding + SelectOutbound & URLTest requests
+        val item1 = ByteArrayOutputStream()
+        writeString(item1, 1, "hk-1")
+        writeString(item1, 2, "vless")
+        writeInt(item1, 4, 85L)
+
+        val item2 = ByteArrayOutputStream()
+        writeString(item2, 1, "jp-1")
+        writeString(item2, 2, "hysteria2")
+        writeInt(item2, 4, 42L)
+
+        val groupOut = ByteArrayOutputStream()
+        writeString(groupOut, 1, "proxy")
+        writeString(groupOut, 2, "selector")
+        writeInt(groupOut, 3, 1L) // selectable = true
+        writeString(groupOut, 4, "hk-1")
+        writeBytes(groupOut, 6, item1.toByteArray())
+        writeBytes(groupOut, 6, item2.toByteArray())
+
+        val groupsOut = ByteArrayOutputStream()
+        writeBytes(groupsOut, 1, groupOut.toByteArray())
+        val groups = DaemonProto.parseGroups(groupsOut.toByteArray())
+        assertEquals(1, groups.size)
+        assertTrue(groups[0].selectable)
+        assertEquals("hk-1", groups[0].selected)
+
+        val delayCache = mutableMapOf<String, Int>()
+        val mapped = DashboardDaemonClient.buildProxyGroupsFromDaemon(groups, emptyList(), delayCache)
+        assertEquals(1, mapped.size)
+        assertEquals(85, mapped[0].delayMap["hk-1"])
+        assertEquals(42, mapped[0].delayMap["jp-1"])
+        assertEquals("vless", mapped[0].itemTypes["hk-1"])
+        assertTrue(mapped[0].selectable)
+
+        // Sorting orders nodes INSIDE group (not group list)
+        val sortedByDelay = sortProxyGroupNodes(mapped[0], 2) { it }
+        assertEquals(listOf("jp-1", "hk-1"), sortedByDelay.all)
+        val sortedByName = sortProxyGroupNodes(mapped[0], 1) { if (it == "hk-1") "Alpha" else "Beta" }
+        assertEquals(listOf("hk-1", "jp-1"), sortedByName.all)
+
+        // Virtual "All proxies" group fallback when no selector groups exist
+        val obListOut = ByteArrayOutputStream()
+        writeBytes(obListOut, 1, item2.toByteArray())
+        val outbounds = DaemonProto.parseOutboundList(obListOut.toByteArray())
+        val virtual = DashboardDaemonClient.buildProxyGroupsFromDaemon(emptyList(), outbounds, mutableMapOf())
+        assertEquals(1, virtual.size)
+        assertEquals("All proxies", virtual[0].name)
+        assertFalse(virtual[0].selectable)
+        assertEquals(listOf("jp-1"), virtual[0].all)
+
+        // SelectOutbound & URLTest frame encoding
+        val selFrame = DaemonProto.buildSelectOutboundRequest("proxy", "jp-1")
+        assertEquals(0.toByte(), selFrame[0])
+        val urlTestFrame = DaemonProto.buildURLTestRequest("proxy")
+        assertEquals(0.toByte(), urlTestFrame[0])
+
+        // Full disconnect cleanup resets memoryOS, histories, delay cache
+        DashboardDaemonClient.memoryOS.value = 1234L
+        DashboardDaemonClient.proxyDelayCache["hk-1"] = 85
+        DashboardDaemonClient.onServiceStateChanged(false)
+        assertEquals(0L, DashboardDaemonClient.memoryOS.value)
+        assertEquals(0L, DashboardDaemonClient.memoryInUse.value)
+        assertEquals(0, DashboardDaemonClient.goroutinesCount.value)
+        assertTrue(DashboardDaemonClient.proxyDelayCache.isEmpty())
+        assertTrue(DashboardDaemonClient.proxySpeedHistory.value.isEmpty())
     }
 
     @Test

@@ -2,10 +2,11 @@ package io.nekohasekai.sagernet.ui
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -73,6 +74,8 @@ class DashboardProxySetAdapter(
     inner class GroupViewHolder(
         private val binding: ItemDashboardProxyGroupBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        private var searchWatcher: TextWatcher? = null
 
         fun bind(group: ProxyGroupItem) {
             val context = binding.root.context
@@ -220,11 +223,23 @@ class DashboardProxySetAdapter(
                 }
             }
 
-            // Search input listener
-            binding.etGroupSearch.doAfterTextChanged { text ->
-                groupFilterQueries[group.name] = text?.toString().orEmpty().trim().lowercase()
-                bindNodes(group)
+            // Search input listener (remove previous watcher to prevent ViewHolder TextWatcher leak)
+            searchWatcher?.let { binding.etGroupSearch.removeTextChangedListener(it) }
+            val savedQuery = groupFilterQueries[group.name].orEmpty()
+            if (binding.etGroupSearch.text?.toString().orEmpty() != savedQuery) {
+                binding.etGroupSearch.setText(savedQuery)
+                binding.etGroupSearch.setSelection(savedQuery.length)
             }
+            val watcher = object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(text: Editable?) {
+                    groupFilterQueries[group.name] = text?.toString().orEmpty().trim().lowercase()
+                    bindNodes(group)
+                }
+            }
+            searchWatcher = watcher
+            binding.etGroupSearch.addTextChangedListener(watcher)
 
             if (isExpanded) {
                 bindNodes(group)
@@ -284,7 +299,8 @@ class DashboardProxySetAdapter(
                 val p = DashboardThemeColors.resolve(context)
                 val isSelected = (tag == group.now)
                 val displayName = OutboundNameResolver.getDisplayName(tag)
-                val protocolType = OutboundNameResolver.getProtocolType(tag)
+                val protocolType = group.itemTypes[tag]?.takeIf { it.isNotBlank() }
+                    ?: OutboundNameResolver.getProtocolType(tag)
                 val delay = group.delayMap[tag] ?: 0
 
                 binding.tvNodeName.text = displayName
@@ -330,8 +346,14 @@ class DashboardProxySetAdapter(
                     binding.cardProxyNode.setCardBackgroundColor(p.cardBg)
                 }
 
-                binding.root.setOnClickListener {
-                    onProxySelected(group.name, tag)
+                if (group.selectable) {
+                    binding.root.isClickable = true
+                    binding.root.setOnClickListener {
+                        onProxySelected(group.name, tag)
+                    }
+                } else {
+                    binding.root.isClickable = false
+                    binding.root.setOnClickListener(null)
                 }
 
                 binding.root.setOnLongClickListener { view ->

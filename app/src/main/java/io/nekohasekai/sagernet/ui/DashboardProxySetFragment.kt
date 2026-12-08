@@ -113,15 +113,8 @@ class DashboardProxySetFragment : NamedFragment(R.layout.layout_dashboard_proxie
         b.rvProxyGroups.visibility = View.VISIBLE
         b.tvNoProxyGroups.visibility = View.GONE
 
-        val sorted = when (proxySetOrder) {
-            1 -> list.sortedBy { it.name.lowercase() }
-            2 -> list.sortedBy { group ->
-                val delay = group.delayMap[group.now] ?: 0
-                if (delay > 0) delay else Int.MAX_VALUE
-            }
-            else -> list
-        }
-        groupAdapter.submitList(sorted.toList())
+        val sorted = list.map { group -> sortProxyGroupNodes(group, proxySetOrder) }
+        groupAdapter.submitList(sorted)
     }
 
     fun testAllGroups() {
@@ -146,4 +139,20 @@ class DashboardProxySetFragment : NamedFragment(R.layout.layout_dashboard_proxie
         super.onDestroyView()
         binding = null
     }
+}
+
+internal fun sortProxyGroupNodes(
+    group: ProxyGroupItem,
+    order: Int,
+    nameResolver: (String) -> String = OutboundNameResolver::getDisplayName,
+): ProxyGroupItem {
+    val sortedAll = when (order) {
+        1 -> group.all.sortedBy { nameResolver(it).lowercase() }
+        2 -> group.all.sortedBy { tag ->
+            val delay = group.delayMap[tag] ?: 0
+            if (delay > 0) delay else Int.MAX_VALUE
+        }
+        else -> group.all
+    }
+    return if (sortedAll == group.all) group else group.copy(all = sortedAll)
 }

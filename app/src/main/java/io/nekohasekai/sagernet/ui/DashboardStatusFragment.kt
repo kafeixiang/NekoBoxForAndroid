@@ -184,6 +184,12 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         updateWidgetVisibilityAndEditBadges()
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateSourceAddressUI()
+        loadNetworkInterfaces()
+    }
+
     private fun applyThemePalette(b: LayoutDashboardStatusBinding, p: DashboardPalette) {
         b.scrollStatusRoot.setBackgroundColor(p.canvasBg)
 
@@ -921,7 +927,8 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
         val hasClashModes = DashboardDaemonClient.clashModes.value.isNotEmpty()
         val showClash = (Widget.CLASH_MODE.id !in hiddenWidgets) && (isEditingMode || hasClashModes)
-        val showSysProxy = Widget.SYSTEM_PROXY.id !in hiddenWidgets
+        // HUSI parity: SystemProxy widget is Desktop-only and hidden on Android
+        val showSysProxy = false
         bindTwoColumnSmallRow(
             b.rowClashAndSystemProxy,
             b.containerClashMode,
@@ -1017,7 +1024,9 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         b.layoutHiddenWidgetsSection.visibility = View.VISIBLE
         val context = requireContext()
         val p = palette ?: DashboardThemeColors.resolve(context).also { palette = it }
-        val widgets = hiddenWidgets.mapNotNull { wId -> Widget.values().find { it.id == wId } }
+        val widgets = hiddenWidgets
+            .filterNot { it == Widget.SYSTEM_PROXY.id }
+            .mapNotNull { wId -> Widget.values().find { it.id == wId } }
 
         val gapPx = dpToPx(12)
         val halfGapPx = dpToPx(6)
