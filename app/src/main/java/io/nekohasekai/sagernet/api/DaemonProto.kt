@@ -12,6 +12,16 @@ data class ClashModeStatusPayload(
     val currentMode: String = "",
 )
 
+data class TailscalePingResponsePayload(
+    val latencyMs: Double = 0.0,
+    val isDirect: Boolean = false,
+    val endpoint: String = "",
+    val derpRegionID: Int = 0,
+    val derpRegionCode: String = "",
+    val error: String = "",
+    val peerRelay: String = "",
+)
+
 data class DaemonProcessInfo(
     val processId: Int = 0,
     val userId: Int = -1,
@@ -115,6 +125,20 @@ class ProtoWireReader(private val bytes: ByteArray) {
         return b
     }
 
+    fun readFixed64(): Long {
+        if (pos + 8 > bytes.size) {
+            pos = bytes.size
+            return 0L
+        }
+        var result = 0L
+        for (i in 0 until 8) {
+            result = result or ((bytes[pos++].toLong() and 0xFFL) shl (i * 8))
+        }
+        return result
+    }
+
+    fun readDouble(): Double = java.lang.Double.longBitsToDouble(readFixed64())
+
     fun skip(wireType: Int) {
         when (wireType) {
             0 -> readVarint()
@@ -195,6 +219,54 @@ object DaemonProto {
 
     /** TailscaleReauthenticateRequest { string endpointTag = 1; } */
     fun buildTailscaleReauthenticateRequest(tag: String): ByteArray = buildStringFieldRequest(1, tag)
+
+    /** TailscalePingRequest { string endpointTag = 1; string peerIP = 2; } */
+    fun buildTailscalePingRequest(tag: String, peerIP: String): ByteArray {
+        val tagBytes = tag.toByteArray(Charsets.UTF_8)
+        val ipBytes = peerIP.toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        out.write((1 shl 3) or 2)
+        writeVarint(out, tagBytes.size.toLong())
+        out.write(tagBytes)
+        out.write((2 shl 3) or 2)
+        writeVarint(out, ipBytes.size.toLong())
+        out.write(ipBytes)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** TailscalePingResponse { double latencyMs = 1; bool isDirect = 2; string endpoint = 3; int32 derpRegionID = 4; string derpRegionCode = 5; string error = 6; string peerRelay = 7; } */
+    fun parseTailscalePingResponse(bytes: ByteArray): TailscalePingResponsePayload {
+        val reader = ProtoWireReader(bytes)
+        var latencyMs = 0.0
+        var isDirect = false
+        var endpoint = ""
+        var derpRegionID = 0
+        var derpRegionCode = ""
+        var error = ""
+        var peerRelay = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 1) latencyMs = reader.readDouble() else reader.skip(wire)
+                2 -> if (wire == 0) isDirect = reader.readVarint() != 0L else reader.skip(wire)
+                3 -> if (wire == 2) endpoint = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 0) derpRegionID = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == 2) derpRegionCode = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 2) peerRelay = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TailscalePingResponsePayload(
+            latencyMs = latencyMs,
+            isDirect = isDirect,
+            endpoint = endpoint,
+            derpRegionID = derpRegionID,
+            derpRegionCode = derpRegionCode,
+            error = error,
+            peerRelay = peerRelay,
+        )
+    }
 
     /** ClashModeStatus { repeated string modeList = 1; string currentMode = 2; } */
     fun parseClashModeStatus(bytes: ByteArray): ClashModeStatusPayload {

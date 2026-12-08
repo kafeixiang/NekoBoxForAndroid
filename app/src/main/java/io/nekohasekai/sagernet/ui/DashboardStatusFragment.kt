@@ -35,6 +35,7 @@ import io.nekohasekai.sagernet.databinding.LayoutDashboardStatusBinding
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.utils.DashboardPalette
 import io.nekohasekai.sagernet.utils.DashboardThemeColors
+import io.nekohasekai.sagernet.utils.OutboundNameResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -560,9 +561,9 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                 }
             }
 
-            // Line 1: Endpoint Tag
+            // Line 1: Resolved Endpoint Display Name
             val tvTag = TextView(context).apply {
-                text = ep.tag
+                text = OutboundNameResolver.getDisplayName(ep.tag)
                 setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1)
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -651,7 +652,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
             if (endpoints.size > 1) {
                 val tvTag = TextView(context).apply {
-                    text = ep.tag
+                    text = OutboundNameResolver.getDisplayName(ep.tag)
                     setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1)
                     typeface = Typeface.DEFAULT_BOLD
                 }
@@ -729,7 +730,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
             if (endpoints.size > 1) {
                 val tvTag = TextView(context).apply {
-                    text = ep.tag
+                    text = OutboundNameResolver.getDisplayName(ep.tag)
                     setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1)
                     typeface = Typeface.DEFAULT_BOLD
                 }

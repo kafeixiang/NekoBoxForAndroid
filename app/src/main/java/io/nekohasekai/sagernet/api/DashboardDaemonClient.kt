@@ -7,8 +7,12 @@ import io.nekohasekai.sagernet.aidl.SpeedDisplayData
 import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.Logs
+import io.nekohasekai.sagernet.utils.OutboundNameResolver
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.*
@@ -39,12 +43,19 @@ data class TailscaleEndpointStatus(
     val exitNode: TailscalePeer? = null,
     val peers: List<TailscalePeer> = emptyList(),
     val keyAuth: Boolean = false,
+    val canShareFiles: Boolean = false,
     val unreadFileCount: Int = 0,
     val waitingFileCount: Int = 0,
     val receivingFileCount: Int = 0,
 ) {
     val exitNodes: List<TailscalePeer>
-        get() = peers.filter { it.exitNodeOption || it.exitNode }
+        get() {
+            val selfStableId = self?.stableID.orEmpty()
+            return peers.filter {
+                (it.exitNodeOption || it.exitNode) &&
+                    (selfStableId.isEmpty() || it.stableID != selfStableId)
+            }
+        }
 
     val canLogout: Boolean
         get() = !keyAuth && backendState.equals("Running", ignoreCase = true)
@@ -54,6 +65,24 @@ data class TailscaleEndpointStatus(
             backendState.equals("Running", ignoreCase = true) ||
                 (backendState.equals("NeedsLogin", ignoreCase = true) && authUrl.isEmpty())
             )
+
+    val canReauthenticateOnEndpoint: Boolean
+        get() = !keyAuth &&
+            backendState.equals("NeedsLogin", ignoreCase = true) &&
+            authUrl.isEmpty()
+
+    val canInteractiveAuthOnSelf: Boolean
+        get() = !keyAuth && backendState.equals("Running", ignoreCase = true)
+
+    fun findPeer(peerId: String): TailscalePeer? {
+        if (peerId.isEmpty()) return null
+        if (self?.peerId == peerId || (self != null && self.stableID.isNotEmpty() && self.stableID == peerId)) {
+            return self
+        }
+        return peers.firstOrNull {
+            it.peerId == peerId || (it.stableID.isNotEmpty() && it.stableID == peerId)
+        }
+    }
 }
 
 data class TailscalePeer(
@@ -73,9 +102,17 @@ data class TailscalePeer(
     val lastSeen: Long = 0,
     val exitNodeOption: Boolean = false,
     val canReceiveFiles: Boolean = false,
+    val shareeNode: Boolean = false,
+    val sshHostKeys: List<String> = emptyList(),
 ) {
+    val magicDnsName: String
+        get() = dnsName.removeSuffix(".")
+
+    val peerId: String
+        get() = magicDnsName.ifEmpty { name }.ifEmpty { stableID }
+
     val displayName: String
-        get() = name.ifEmpty { dnsName.substringBefore('.') }
+        get() = magicDnsName.substringBefore('.').ifEmpty { name }
 }
 
 data class OpenConnectEndpointStatus(
@@ -284,6 +321,7 @@ object DashboardDaemonClient {
     }
 
     fun onServiceStateChanged(connected: Boolean) {
+        OutboundNameResolver.clear()
         if (!connected) {
             cancelPollingJobsOnly()
             resetDisconnectedState()
@@ -316,6 +354,11 @@ object DashboardDaemonClient {
     }
 
     private fun resetDisconnectedState() {
+        tailscaleEndpoints.value = emptyList()
+        openConnectEndpoints.value = emptyList()
+        openVPNEndpoints.value = emptyList()
+        liveUploadSpeed.value = 0L
+        liveDownloadSpeed.value = 0L
         clashModes.value = emptyList()
         clashMode.value = ""
         connectionTracker.clear()
@@ -379,13 +422,14 @@ object DashboardDaemonClient {
                     }
                     val stream = response.body?.byteStream() ?: return@use
                     val dis = DataInputStream(stream)
-                    while (currentCoroutineContext().isActive) {
+                    while (currentCoroutineContext().isActive && DataStore.serviceState.connected) {
                         val flag = dis.read()
                         if (flag == -1) break
                         val length = dis.readInt()
                         if (length < 0 || length > 10 * 1024 * 1024) break
                         val buffer = ByteArray(length)
                         dis.readFully(buffer)
+                        if (!currentCoroutineContext().isActive || !DataStore.serviceState.connected) break
                         if (flag == 0) {
                             onDataFrame(buffer)
                         }
@@ -1469,6 +1513,46 @@ object DashboardDaemonClient {
         }
     }
 
+    fun startTailscalePing(tag: String, peerIP: String): Flow<TailscalePingResponsePayload> = flow {
+        val port = DataStore.effectiveDashboardPort()
+        val url = "http://127.0.0.1:$port/daemon.StartedService/StartTailscalePing"
+        val frame = DaemonProto.buildTailscalePingRequest(tag, peerIP)
+        val request = Request.Builder()
+            .url(url)
+            .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+            .header("Content-Type", "application/grpc-web")
+            .header("X-Grpc-Web", "1")
+            .build()
+
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    emit(TailscalePingResponsePayload(error = "HTTP ${response.code}"))
+                    return@use
+                }
+                val stream = response.body?.byteStream() ?: return@use
+                val dis = DataInputStream(stream)
+                while (currentCoroutineContext().isActive) {
+                    val flag = dis.read()
+                    if (flag == -1) break
+                    val length = dis.readInt()
+                    if (length < 0 || length > 10 * 1024 * 1024) break
+                    val buffer = ByteArray(length)
+                    dis.readFully(buffer)
+                    if (flag == 0) {
+                        emit(DaemonProto.parseTailscalePingResponse(buffer))
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            call.cancel()
+            throw e
+        } finally {
+            call.cancel()
+        }
+    }.flowOn(Dispatchers.IO)
+
     fun parseTailscaleStatusUpdate(bytes: ByteArray): List<TailscaleEndpointStatus> {
         val reader = ProtoWireReader(bytes)
         val endpoints = mutableListOf<TailscaleEndpointStatus>()
@@ -1495,6 +1579,7 @@ object DashboardDaemonClient {
         var exitNode: TailscalePeer? = null
         val peers = mutableListOf<TailscalePeer>()
         var keyAuth = false
+        var canShareFiles = false
         var unreadFileCount = 0
         var waitingFileCount = 0
         var receivingFileCount = 0
@@ -1523,6 +1608,7 @@ object DashboardDaemonClient {
                 } else reader.skip(wire)
                 9 -> if (wire == 2) exitNode = parsePeer(reader.readBytes()) else reader.skip(wire)
                 10 -> if (wire == 0) keyAuth = reader.readVarint() != 0L else reader.skip(wire)
+                11 -> if (wire == 0) canShareFiles = reader.readVarint() != 0L else reader.skip(wire)
                 12 -> if (wire == 0) waitingFileCount = reader.readVarint().toInt() else reader.skip(wire)
                 13 -> if (wire == 0) receivingFileCount = reader.readVarint().toInt() else reader.skip(wire)
                 14 -> if (wire == 0) unreadFileCount = reader.readVarint().toInt() else reader.skip(wire)
@@ -1540,6 +1626,7 @@ object DashboardDaemonClient {
             exitNode = exitNode,
             peers = peers,
             keyAuth = keyAuth,
+            canShareFiles = canShareFiles,
             unreadFileCount = unreadFileCount,
             waitingFileCount = waitingFileCount,
             receivingFileCount = receivingFileCount,
@@ -1560,6 +1647,8 @@ object DashboardDaemonClient {
         var keyExpiry = 0L
         var stableID = ""
         var expired = false
+        val sshHostKeys = mutableListOf<String>()
+        var shareeNode = false
         var lastSeen = 0L
         var exitNodeOption = false
         var canReceiveFiles = false
@@ -1568,7 +1657,7 @@ object DashboardDaemonClient {
             val (tag, wire) = reader.readTag() ?: break
             when (tag) {
                 1 -> if (wire == 2) name = reader.readString() else reader.skip(wire)
-                2 -> if (wire == 2) dnsName = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) dnsName = reader.readString().removeSuffix(".") else reader.skip(wire)
                 3 -> if (wire == 2) os = reader.readString() else reader.skip(wire)
                 4 -> if (wire == 2) ips.add(reader.readString()) else reader.skip(wire)
                 5 -> if (wire == 0) online = reader.readVarint() != 0L else reader.skip(wire)
@@ -1580,6 +1669,8 @@ object DashboardDaemonClient {
                 11 -> if (wire == 0) keyExpiry = reader.readVarint() else reader.skip(wire)
                 12 -> if (wire == 2) stableID = reader.readString() else reader.skip(wire)
                 13 -> if (wire == 0) expired = reader.readVarint() != 0L else reader.skip(wire)
+                14 -> if (wire == 2) sshHostKeys.add(reader.readString()) else reader.skip(wire)
+                15 -> if (wire == 0) shareeNode = reader.readVarint() != 0L else reader.skip(wire)
                 16 -> if (wire == 0) lastSeen = reader.readVarint() else reader.skip(wire)
                 17 -> if (wire == 0) canReceiveFiles = reader.readVarint() != 0L else reader.skip(wire)
                 else -> reader.skip(wire)
@@ -1602,6 +1693,8 @@ object DashboardDaemonClient {
             lastSeen = lastSeen,
             exitNodeOption = exitNodeOption,
             canReceiveFiles = canReceiveFiles,
+            shareeNode = shareeNode,
+            sshHostKeys = sshHostKeys,
         )
     }
 

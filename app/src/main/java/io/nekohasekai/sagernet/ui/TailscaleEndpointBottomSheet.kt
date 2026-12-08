@@ -1,8 +1,5 @@
 package io.nekohasekai.sagernet.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -22,6 +19,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
 import io.nekohasekai.sagernet.databinding.DialogTailscaleEndpointBinding
+import io.nekohasekai.sagernet.utils.OutboundNameResolver
 import io.nekohasekai.sagernet.widget.QRCodeDialog
 import kotlinx.coroutines.launch
 
@@ -41,6 +39,7 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
     private lateinit var peerAdapter: TailscalePeerAdapter
     private var endpointTag: String = ""
+    private var hasSeenEndpoint = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,12 +58,26 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        peerAdapter = TailscalePeerAdapter { peerName ->
-            viewLifecycleOwner.lifecycleScope.launch {
-                DashboardDaemonClient.setTailscaleExitNode(endpointTag, peerName)
-                Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
-            }
-        }
+        peerAdapter = TailscalePeerAdapter(
+            onPeerClick = { peer ->
+                val targetPeerId = peer.peerId
+                if (targetPeerId.isNotEmpty()) {
+                    TailscalePeerDetailBottomSheet.newInstance(
+                        endpointTag = endpointTag,
+                        peerId = targetPeerId,
+                        isSelf = false,
+                    ).show(parentFragmentManager, "tailscale_peer_detail")
+                }
+            },
+            onSetAsExitNode = { peerName ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    DashboardDaemonClient.setTailscaleExitNode(endpointTag, peerName)
+                    if (_binding != null) {
+                        Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
         binding.rvPeers.layoutManager = LinearLayoutManager(requireContext())
         binding.rvPeers.adapter = peerAdapter
 
@@ -73,7 +86,10 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
                 DashboardDaemonClient.tailscaleEndpoints.collect { endpoints ->
                     val ep = endpoints.find { it.tag == endpointTag } ?: endpoints.firstOrNull()
                     if (ep != null) {
+                        hasSeenEndpoint = true
                         bindEndpoint(ep)
+                    } else if (hasSeenEndpoint || endpoints.isEmpty()) {
+                        dismissAllowingStateLoss()
                     }
                 }
             }
@@ -84,9 +100,29 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         val context = requireContext()
         endpointTag = ep.tag
 
-        binding.tvEndpointTag.text = ep.tag
-        val selfDeviceName = ep.self?.displayName ?: ep.self?.name ?: "Unknown"
-        binding.tvThisDeviceName.text = selfDeviceName
+        val displayTitle = OutboundNameResolver.getDisplayName(ep.tag)
+        binding.tvEndpointTitle.text = displayTitle
+        binding.tvEndpointTag.text = ep.networkName.ifEmpty { getString(R.string.tailscale_title) }
+
+        val selfPeer = ep.self
+        if (selfPeer != null) {
+            binding.dividerThisDevice.visibility = View.VISIBLE
+            binding.rowThisDevice.visibility = View.VISIBLE
+            binding.tvThisDeviceName.text = selfPeer.displayName.ifEmpty {
+                selfPeer.name.ifEmpty { getString(R.string.tailscale_this_device) }
+            }
+            binding.rowThisDevice.setOnClickListener {
+                TailscalePeerDetailBottomSheet.newInstance(
+                    endpointTag = ep.tag,
+                    peerId = selfPeer.peerId,
+                    isSelf = true,
+                ).show(parentFragmentManager, "tailscale_peer_detail")
+            }
+        } else {
+            binding.dividerThisDevice.visibility = View.GONE
+            binding.rowThisDevice.visibility = View.GONE
+            binding.rowThisDevice.setOnClickListener(null)
+        }
 
         // State & Color
         val (stateLabel, stateColorRes) = when (ep.backendState.lowercase()) {
@@ -100,11 +136,18 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         binding.tvEndpointStatus.setTextColor(colorInt)
         binding.ivStateIcon.imageTintList = ColorStateList.valueOf(colorInt)
 
-        // Exit Node
-        val currentExitNode = ep.exitNode?.displayName ?: ep.exitNode?.name
-        binding.tvExitNodeValue.text = currentExitNode ?: getString(R.string.tailscale_exit_node_disabled)
-        binding.rowExitNode.setOnClickListener {
-            showExitNodeDialog(ep)
+        // Exit Node (1:1 HUSI: show when exitNode is set or exit node candidates exist)
+        val hasExitNodeCandidates = ep.exitNode != null || ep.exitNodes.isNotEmpty()
+        binding.dividerExitNode.visibility = if (hasExitNodeCandidates) View.VISIBLE else View.GONE
+        binding.rowExitNode.visibility = if (hasExitNodeCandidates) View.VISIBLE else View.GONE
+        if (hasExitNodeCandidates) {
+            val currentExitNode = ep.exitNode?.displayName?.ifEmpty { ep.exitNode.name }
+            binding.tvExitNodeValue.text = currentExitNode ?: getString(R.string.tailscale_exit_node_disabled)
+            binding.rowExitNode.setOnClickListener {
+                showExitNodeDialog(ep)
+            }
+        } else {
+            binding.rowExitNode.setOnClickListener(null)
         }
 
         // Taildrop
@@ -127,14 +170,15 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
                 }
             }
             binding.btnShowQrCode.setOnClickListener {
-                QRCodeDialog(ep.authUrl, ep.tag).show(parentFragmentManager, "qr_dialog")
+                QRCodeDialog(ep.authUrl, displayTitle).show(parentFragmentManager, "qr_dialog")
             }
         } else {
             binding.layoutAuthArea.visibility = View.GONE
         }
 
-        // Reauthenticate
-        if (ep.canReauthenticate) {
+        // Reauthenticate on Endpoint sheet (1:1 HUSI: NeedsLogin && authUrl.isEmpty() && !keyAuth)
+        // When Running && !keyAuth, Reauthenticate and Logout live inside "This Device" detail sheet.
+        if (ep.canReauthenticateOnEndpoint) {
             binding.btnReauthenticateTailscale.visibility = View.VISIBLE
             binding.btnReauthenticateTailscale.isEnabled = true
             binding.btnReauthenticateTailscale.setOnClickListener {
@@ -152,26 +196,7 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         } else {
             binding.btnReauthenticateTailscale.visibility = View.GONE
         }
-
-        // Logout
-        if (ep.canLogout) {
-            binding.btnLogoutTailscale.visibility = View.VISIBLE
-            binding.btnLogoutTailscale.setOnClickListener {
-                MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.tailscale_logout_confirm_title)
-                    .setMessage(R.string.tailscale_logout_confirm)
-                    .setPositiveButton(R.string.tailscale_logout) { _, _ ->
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            DashboardDaemonClient.tailscaleLogout(ep.tag)
-                            dismissAllowingStateLoss()
-                        }
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show()
-            }
-        } else {
-            binding.btnLogoutTailscale.visibility = View.GONE
-        }
+        binding.btnLogoutTailscale.visibility = View.GONE
 
         // Peers
         if (ep.peers.isNotEmpty()) {
@@ -186,9 +211,9 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
     private fun showExitNodeDialog(ep: TailscaleEndpointStatus) {
         val candidates = ep.exitNodes
         val items = mutableListOf(getString(R.string.tailscale_exit_node_none))
-        items.addAll(candidates.map { it.displayName })
+        items.addAll(candidates.map { it.displayName.ifEmpty { it.name } })
 
-        val currentExit = ep.exitNode?.displayName ?: ep.exitNode?.name
+        val currentExit = ep.exitNode?.displayName?.ifEmpty { ep.exitNode.name }
         val checkedItem = if (currentExit != null) {
             val idx = items.indexOf(currentExit)
             if (idx >= 0) idx else 0
@@ -205,7 +230,9 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
                 }
                 viewLifecycleOwner.lifecycleScope.launch {
                     DashboardDaemonClient.setTailscaleExitNode(ep.tag, selected)
-                    Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
+                    if (_binding != null) {
+                        Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
+                    }
                 }
                 dialog.dismiss()
             }

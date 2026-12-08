@@ -1,8 +1,5 @@
 package io.nekohasekai.sagernet.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.graphics.Color
 import android.text.format.Formatter
 import android.view.LayoutInflater
@@ -11,12 +8,11 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.snackbar.Snackbar
-import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.api.TailscalePeer
 import io.nekohasekai.sagernet.databinding.ItemTailscalePeerBinding
 
 class TailscalePeerAdapter(
+    private val onPeerClick: (TailscalePeer) -> Unit,
     private val onSetAsExitNode: (String) -> Unit,
 ) : ListAdapter<TailscalePeer, TailscalePeerAdapter.PeerViewHolder>(PeerDiffCallback) {
 
@@ -39,7 +35,7 @@ class TailscalePeerAdapter(
 
         fun bind(peer: TailscalePeer) {
             val context = binding.root.context
-            val displayName = peer.name.ifEmpty { peer.dnsName.ifEmpty { peer.id.toString() } }
+            val displayName = peer.displayName.ifEmpty { peer.name.ifEmpty { peer.id.toString() } }
             binding.tvPeerName.text = displayName
 
             // Online indicator dot
@@ -75,11 +71,7 @@ class TailscalePeerAdapter(
             }
 
             binding.root.setOnClickListener {
-                if (peer.tailscaleIps.isNotEmpty()) {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("IP", peer.tailscaleIps.first()))
-                    Snackbar.make(binding.root, R.string.copied_to_clipboard, Snackbar.LENGTH_SHORT).show()
-                }
+                onPeerClick(peer)
             }
         }
     }
@@ -88,8 +80,8 @@ class TailscalePeerAdapter(
         override fun areItemsTheSame(oldItem: TailscalePeer, newItem: TailscalePeer): Boolean {
             return if (oldItem.stableID.isNotEmpty() && newItem.stableID.isNotEmpty()) {
                 oldItem.stableID == newItem.stableID
-            } else if (oldItem.name.isNotEmpty()) {
-                oldItem.name == newItem.name
+            } else if (oldItem.peerId.isNotEmpty()) {
+                oldItem.peerId == newItem.peerId
             } else {
                 oldItem.id == newItem.id
             }

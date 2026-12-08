@@ -89,6 +89,13 @@
             android:visibility="gone"
             tools:visibility="visible" />
 
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="4dp"
+            android:src="@drawable/ic_navigation_chevron_right"
+            app:tint="?android:attr/textColorSecondary" />
+
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

@@ -84,6 +84,11 @@ object OutboundNameResolver {
                 17 -> "TUIC"
                 18 -> "WireGuard"
                 20 -> "SSH"
+                ProxyEntity.TYPE_TAILSCALE -> "Tailscale"
+                ProxyEntity.TYPE_OPENCONNECT -> "OpenConnect"
+                ProxyEntity.TYPE_OPENVPN -> "OpenVPN"
+                ProxyEntity.TYPE_MASQUE -> "MASQUE"
+                ProxyEntity.TYPE_TAILCAT -> "Tailcat"
                 else -> "Proxy"
             }
         } catch (_: Exception) {
