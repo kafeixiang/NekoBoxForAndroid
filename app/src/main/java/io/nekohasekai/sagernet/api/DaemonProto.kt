@@ -22,6 +22,34 @@ data class TailscalePingResponsePayload(
     val peerRelay: String = "",
 )
 
+data class DaemonStatusPayload(
+    val memory: Long = 0L,
+    val goroutines: Int = 0,
+    val connectionsIn: Int = 0,
+    val connectionsOut: Int = 0,
+    val trafficAvailable: Boolean = false,
+    val uplink: Long = 0L,
+    val downlink: Long = 0L,
+    val uplinkTotal: Long = 0L,
+    val downlinkTotal: Long = 0L,
+)
+
+data class DaemonGroupItemPayload(
+    val tag: String = "",
+    val type: String = "",
+    val urlTestTime: Long = 0L,
+    val urlTestDelay: Int = 0,
+)
+
+data class DaemonGroupPayload(
+    val tag: String = "",
+    val type: String = "",
+    val selectable: Boolean = false,
+    val selected: String = "",
+    val isExpand: Boolean = false,
+    val items: List<DaemonGroupItemPayload> = emptyList(),
+)
+
 data class DaemonProcessInfo(
     val processId: Int = 0,
     val userId: Int = -1,
@@ -198,6 +226,152 @@ object DaemonProto {
         writeVarint(out, ((1 shl 3) or 0).toLong())
         writeVarint(out, intervalMs)
         return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** SubscribeStatusRequest { int64 interval = 1; } */
+    fun buildSubscribeStatusRequest(intervalMs: Long): ByteArray =
+        buildSubscribeConnectionsRequest(intervalMs)
+
+    /** URLTestRequest { string outboundTag = 1; } */
+    fun buildURLTestRequest(outboundTag: String): ByteArray =
+        buildStringFieldRequest(1, outboundTag)
+
+    /** SelectOutboundRequest { string groupTag = 1; string outboundTag = 2; } */
+    fun buildSelectOutboundRequest(groupTag: String, outboundTag: String): ByteArray {
+        val groupBytes = groupTag.toByteArray(Charsets.UTF_8)
+        val outboundBytes = outboundTag.toByteArray(Charsets.UTF_8)
+        val out = ByteArrayOutputStream()
+        out.write((1 shl 3) or 2)
+        writeVarint(out, groupBytes.size.toLong())
+        out.write(groupBytes)
+        out.write((2 shl 3) or 2)
+        writeVarint(out, outboundBytes.size.toLong())
+        out.write(outboundBytes)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** Status { uint64 memory = 1; int32 goroutines = 2; int32 connectionsIn = 3; int32 connectionsOut = 4; bool trafficAvailable = 5; int64 uplink = 6; int64 downlink = 7; int64 uplinkTotal = 8; int64 downlinkTotal = 9; } */
+    fun parseStatus(bytes: ByteArray): DaemonStatusPayload {
+        val reader = ProtoWireReader(bytes)
+        var memory = 0L
+        var goroutines = 0
+        var connectionsIn = 0
+        var connectionsOut = 0
+        var trafficAvailable = false
+        var uplink = 0L
+        var downlink = 0L
+        var uplinkTotal = 0L
+        var downlinkTotal = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) memory = reader.readVarint() else reader.skip(wire)
+                2 -> if (wire == 0) goroutines = reader.readVarint().toInt() else reader.skip(wire)
+                3 -> if (wire == 0) connectionsIn = reader.readVarint().toInt() else reader.skip(wire)
+                4 -> if (wire == 0) connectionsOut = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == 0) trafficAvailable = reader.readVarint() != 0L else reader.skip(wire)
+                6 -> if (wire == 0) uplink = reader.readVarint() else reader.skip(wire)
+                7 -> if (wire == 0) downlink = reader.readVarint() else reader.skip(wire)
+                8 -> if (wire == 0) uplinkTotal = reader.readVarint() else reader.skip(wire)
+                9 -> if (wire == 0) downlinkTotal = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonStatusPayload(
+            memory = memory,
+            goroutines = goroutines,
+            connectionsIn = connectionsIn,
+            connectionsOut = connectionsOut,
+            trafficAvailable = trafficAvailable,
+            uplink = uplink,
+            downlink = downlink,
+            uplinkTotal = uplinkTotal,
+            downlinkTotal = downlinkTotal,
+        )
+    }
+
+    private fun parseGroupItem(bytes: ByteArray): DaemonGroupItemPayload {
+        val reader = ProtoWireReader(bytes)
+        var tagStr = ""
+        var typeStr = ""
+        var urlTestTime = 0L
+        var urlTestDelay = 0
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) tagStr = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) typeStr = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 0) urlTestTime = reader.readVarint() else reader.skip(wire)
+                4 -> if (wire == 0) urlTestDelay = reader.readVarint().toInt() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonGroupItemPayload(
+            tag = tagStr,
+            type = typeStr,
+            urlTestTime = urlTestTime,
+            urlTestDelay = urlTestDelay,
+        )
+    }
+
+    private fun parseGroup(bytes: ByteArray): DaemonGroupPayload {
+        val reader = ProtoWireReader(bytes)
+        var tagStr = ""
+        var typeStr = ""
+        var selectable = false
+        var selected = ""
+        var isExpand = false
+        val items = mutableListOf<DaemonGroupItemPayload>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) tagStr = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) typeStr = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 0) selectable = reader.readVarint() != 0L else reader.skip(wire)
+                4 -> if (wire == 2) selected = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 0) isExpand = reader.readVarint() != 0L else reader.skip(wire)
+                6 -> if (wire == 2) items.add(parseGroupItem(reader.readBytes())) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonGroupPayload(
+            tag = tagStr,
+            type = typeStr,
+            selectable = selectable,
+            selected = selected,
+            isExpand = isExpand,
+            items = items,
+        )
+    }
+
+    /** Groups { repeated Group group = 1; } */
+    fun parseGroups(bytes: ByteArray): List<DaemonGroupPayload> {
+        val reader = ProtoWireReader(bytes)
+        val groups = mutableListOf<DaemonGroupPayload>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 1 && wire == 2) {
+                groups.add(parseGroup(reader.readBytes()))
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return groups
+    }
+
+    /** OutboundList { repeated GroupItem outbounds = 1; } */
+    fun parseOutboundList(bytes: ByteArray): List<DaemonGroupItemPayload> {
+        val reader = ProtoWireReader(bytes)
+        val list = mutableListOf<DaemonGroupItemPayload>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 1 && wire == 2) {
+                list.add(parseGroupItem(reader.readBytes()))
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return list
     }
 
     /** SetTailscaleExitNodeRequest { string endpointTag = 1; string stableID = 2; } */

@@ -231,6 +231,8 @@ data class ProxyGroupItem(
     val delayMap: Map<String, Int> = emptyMap(),
     val fixed: String = "",
     val smartInfoMap: Map<String, String> = emptyMap(),
+    val selectable: Boolean = true,
+    val itemTypes: Map<String, String> = emptyMap(),
 )
 
 data class ExitIPInfo(
@@ -288,6 +290,10 @@ object DashboardDaemonClient {
 
     private val proxyHistoryList = mutableListOf<Float>()
     private val directHistoryList = mutableListOf<Float>()
+    private val progressLock = Any()
+    private val groupsLock = Any()
+    private var daemonGroupsCache: List<DaemonGroupPayload> = emptyList()
+    private var daemonOutboundsCache: List<DaemonGroupItemPayload> = emptyList()
 
     private var pollJob: Job? = null
     private var activePollingScope: CoroutineScope? = null
@@ -297,6 +303,9 @@ object DashboardDaemonClient {
     private var openVPNCall: Call? = null
     private var clashModeCall: Call? = null
     private var connectionsCall: Call? = null
+    private var statusCall: Call? = null
+    private var groupsCall: Call? = null
+    private var outboundsCall: Call? = null
 
     fun onSpeedUpdate(stats: SpeedDisplayData) {
         speedStats.value = stats
@@ -341,7 +350,16 @@ object DashboardDaemonClient {
     private fun cancelPollingJobsOnly() {
         pollJob?.cancel()
         pollJob = null
-        listOf(tailscaleCall, openConnectCall, openVPNCall, clashModeCall, connectionsCall).forEach {
+        listOf(
+            tailscaleCall,
+            openConnectCall,
+            openVPNCall,
+            clashModeCall,
+            connectionsCall,
+            statusCall,
+            groupsCall,
+            outboundsCall,
+        ).forEach {
             try {
                 it?.cancel()
             } catch (_: Exception) {}
@@ -351,6 +369,9 @@ object DashboardDaemonClient {
         openVPNCall = null
         clashModeCall = null
         connectionsCall = null
+        statusCall = null
+        groupsCall = null
+        outboundsCall = null
     }
 
     private fun resetDisconnectedState() {
@@ -366,12 +387,31 @@ object DashboardDaemonClient {
             activeConnectionCache.clear()
             closedConnectionCache.clear()
         }
+        prevHttpConns = emptyMap()
         activeConnections.value = emptyList()
         closedConnections.value = emptyList()
         allConnections.value = emptyList()
+        synchronized(groupsLock) {
+            daemonGroupsCache = emptyList()
+            daemonOutboundsCache = emptyList()
+        }
+        proxyDelayCache.clear()
+        synchronized(progressLock) {
+            groupTestProgress.value = emptyMap()
+        }
         proxyGroups.value = emptyList()
         memoryInUse.value = 0L
+        memoryOS.value = 0L
         goroutinesCount.value = 0
+        speedStats.value = SpeedDisplayData()
+        synchronized(proxyHistoryList) {
+            proxyHistoryList.clear()
+            proxySpeedHistory.value = emptyList()
+        }
+        synchronized(directHistoryList) {
+            directHistoryList.clear()
+            directSpeedHistory.value = emptyList()
+        }
         exitIPState.value = ExitIPInfo()
     }
 
@@ -385,10 +425,10 @@ object DashboardDaemonClient {
             launch { subscribeTailscaleLoop() }
             launch { subscribeOpenConnectLoop() }
             launch { subscribeOpenVPNLoop() }
-            launch { pollTrafficLoop() }
-            launch { pollMemoryLoop() }
+            launch { subscribeStatusLoop() }
             launch { subscribeConnectionsLoop() }
-            launch { pollProxiesLoop() }
+            launch { subscribeGroupsLoop() }
+            launch { subscribeOutboundsLoop() }
             launch { subscribeClashModeLoop() }
             launch { detectExitIP() }
         }
@@ -403,6 +443,14 @@ object DashboardDaemonClient {
     ) {
         while (currentCoroutineContext().isActive && DataStore.serviceState.connected) {
             val port = DataStore.effectiveDashboardPort()
+            if (port <= 0) {
+                if (onStreamUnavailable != null) {
+                    onStreamUnavailable()
+                } else {
+                    delay(2000)
+                }
+                continue
+            }
             val url = "http://127.0.0.1:$port/$methodPath"
             var unavailable = false
             try {
@@ -491,72 +539,182 @@ object DashboardDaemonClient {
         )
     }
 
-    private suspend fun pollTrafficLoop() {
-        val port = DataStore.effectiveClashPort()
-        val trafficUrl = "http://127.0.0.1:$port/traffic"
-
-        while (currentCoroutineContext().isActive) {
-            try {
-                val req = Request.Builder().url(trafficUrl).build()
-                httpClient.newCall(req).execute().use { resp ->
-                    val source = resp.body?.source() ?: return@use
-                    while (currentCoroutineContext().isActive && !source.exhausted()) {
-                        val line = source.readUtf8Line() ?: break
-                        if (line.isNotBlank()) {
-                            val json = JSONObject(line)
-                            liveUploadSpeed.value = json.optLong("up", 0L)
-                            liveDownloadSpeed.value = json.optLong("down", 0L)
-                        }
-                    }
+    private suspend fun subscribeStatusLoop() {
+        val requestFrame = DaemonProto.buildSubscribeStatusRequest(1000L)
+        streamGrpcWebLoop(
+            methodPath = "daemon.StartedService/SubscribeStatus",
+            requestFrame = requestFrame,
+            assignCall = { statusCall = it },
+            onDataFrame = { buffer ->
+                try {
+                    val status = DaemonProto.parseStatus(buffer)
+                    applyDaemonStatus(status)
+                } catch (e: Exception) {
+                    Logs.w("Failed to parse daemon status: ${e.message}")
                 }
-            } catch (_: Exception) {
+            },
+            onStreamUnavailable = {
+                pollMemoryOnceHttpFallback()
                 delay(2000)
+            },
+        )
+    }
+
+    internal fun applyDaemonStatus(status: DaemonStatusPayload) {
+        if (status.memory > 0L) {
+            memoryInUse.value = status.memory
+        }
+        if (status.goroutines > 0) {
+            goroutinesCount.value = status.goroutines
+        }
+        if (status.trafficAvailable) {
+            liveUploadSpeed.value = status.uplink.coerceAtLeast(0L)
+            liveDownloadSpeed.value = status.downlink.coerceAtLeast(0L)
+            val current = speedStats.value
+            if (status.uplinkTotal > current.txTotal || status.downlinkTotal > current.rxTotal) {
+                speedStats.value = current.copy(
+                    txTotal = maxOf(current.txTotal, status.uplinkTotal),
+                    rxTotal = maxOf(current.rxTotal, status.downlinkTotal),
+                )
             }
         }
     }
 
-    private suspend fun pollMemoryLoop() = withContext(Dispatchers.IO) {
+    private fun pollMemoryOnceHttpFallback() {
         val port = DataStore.effectiveClashPort()
+        if (port <= 0) return
         val memoryUrl = "http://127.0.0.1:$port/memory"
-        val memoryStreamClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .build()
+        try {
+            val req = Request.Builder().url(memoryUrl).build()
+            shortHttpClient.newCall(req).execute().use { resp ->
+                val source = resp.body?.source() ?: return
+                val line = source.readUtf8Line() ?: return
+                if (line.isBlank()) return
+                val json = JSONObject(line)
+                val inuse = json.optLong("inuse", 0L)
+                val oslimit = json.optLong("oslimit", 0L)
+                if (inuse > 0L) memoryInUse.value = inuse
+                if (oslimit > 0L) memoryOS.value = oslimit
+            }
+        } catch (_: Exception) {}
+    }
 
-        while (currentCoroutineContext().isActive) {
-            try {
-                val req = Request.Builder().url(memoryUrl).build()
-                memoryStreamClient.newCall(req).execute().use { resp ->
-                    val source = resp.body?.source() ?: return@use
-                    while (currentCoroutineContext().isActive && !source.exhausted()) {
-                        val line = source.readUtf8Line() ?: break
-                        if (line.isBlank()) continue
-                        val json = JSONObject(line)
-                        val inuse = json.optLong("inuse", 0L)
-                        val oslimit = json.optLong("oslimit", 0L)
-                        if (inuse > 0L) {
-                            memoryInUse.value = inuse
-                        }
-                        if (oslimit > 0L) {
-                            memoryOS.value = oslimit
-                        }
-                        val conns = activeConnections.value.size
-                        goroutinesCount.value = 32 + (conns * 2)
+    private suspend fun subscribeGroupsLoop() {
+        streamGrpcWebLoop(
+            methodPath = "daemon.StartedService/SubscribeGroups",
+            assignCall = { groupsCall = it },
+            onDataFrame = { buffer ->
+                try {
+                    val groups = DaemonProto.parseGroups(buffer)
+                    synchronized(groupsLock) {
+                        daemonGroupsCache = groups
                     }
+                    publishDaemonProxyGroups()
+                } catch (e: Exception) {
+                    Logs.w("Failed to parse daemon groups: ${e.message}")
                 }
-            } catch (_: Exception) {
-                if (DataStore.serviceState.started) {
-                    val rt = Runtime.getRuntime()
-                    val fallbackMem = rt.totalMemory() - rt.freeMemory()
-                    if (fallbackMem > 0 && memoryInUse.value == 0L) {
-                        memoryInUse.value = fallbackMem
+            },
+            onStreamUnavailable = {
+                if (DataStore.effectiveClashPort() > 0) {
+                    pollProxiesOnce()
+                }
+                delay(3000)
+            },
+        )
+    }
+
+    private suspend fun subscribeOutboundsLoop() {
+        streamGrpcWebLoop(
+            methodPath = "daemon.StartedService/SubscribeOutbounds",
+            assignCall = { outboundsCall = it },
+            onDataFrame = { buffer ->
+                try {
+                    val outbounds = DaemonProto.parseOutboundList(buffer)
+                    synchronized(groupsLock) {
+                        daemonOutboundsCache = outbounds
                     }
-                    val conns = activeConnections.value.size
-                    goroutinesCount.value = 32 + (conns * 2)
+                    publishDaemonProxyGroups()
+                } catch (e: Exception) {
+                    Logs.w("Failed to parse daemon outbounds: ${e.message}")
+                }
+            },
+        )
+    }
+
+    internal fun publishDaemonProxyGroups() {
+        val (groups, outbounds) = synchronized(groupsLock) {
+            daemonGroupsCache to daemonOutboundsCache
+        }
+        val mapped = buildProxyGroupsFromDaemon(groups, outbounds, proxyDelayCache)
+        proxyGroups.value = mapped
+    }
+
+    internal fun buildProxyGroupsFromDaemon(
+        groups: List<DaemonGroupPayload>,
+        outbounds: List<DaemonGroupItemPayload>,
+        delayCache: MutableMap<String, Int>,
+    ): List<ProxyGroupItem> {
+        for (o in outbounds) {
+            if (o.urlTestDelay > 0) {
+                delayCache[o.tag] = o.urlTestDelay
+            }
+        }
+        val result = mutableListOf<ProxyGroupItem>()
+        for (g in groups) {
+            val all = mutableListOf<String>()
+            val delayMap = mutableMapOf<String, Int>()
+            val itemTypes = mutableMapOf<String, String>()
+            for (item in g.items) {
+                all.add(item.tag)
+                if (item.type.isNotEmpty()) {
+                    itemTypes[item.tag] = item.type
+                }
+                if (item.urlTestDelay > 0) {
+                    delayMap[item.tag] = item.urlTestDelay
+                    delayCache[item.tag] = item.urlTestDelay
+                } else {
+                    delayCache[item.tag]?.let { delayMap[item.tag] = it }
                 }
             }
-            delay(2000)
+            result.add(
+                ProxyGroupItem(
+                    name = g.tag,
+                    type = g.type,
+                    now = g.selected,
+                    all = all,
+                    delayMap = delayMap,
+                    selectable = g.selectable,
+                    itemTypes = itemTypes,
+                ),
+            )
         }
+        if (result.isEmpty() && outbounds.isNotEmpty()) {
+            val visible = outbounds.filter { item ->
+                val t = item.type.lowercase()
+                t != "direct" && t != "block" && t != "dns"
+            }
+            if (visible.isNotEmpty()) {
+                val delayMap = mutableMapOf<String, Int>()
+                val itemTypes = mutableMapOf<String, String>()
+                for (item in visible) {
+                    if (item.type.isNotEmpty()) itemTypes[item.tag] = item.type
+                    val d = if (item.urlTestDelay > 0) item.urlTestDelay else delayCache[item.tag] ?: 0
+                    if (d > 0) delayMap[item.tag] = d
+                }
+                result.add(
+                    ProxyGroupItem(
+                        name = "All proxies",
+                        type = "Outbounds",
+                        now = visible.first().tag,
+                        all = visible.map { it.tag },
+                        delayMap = delayMap,
+                        selectable = false,
+                        itemTypes = itemTypes,
+                    ),
+                )
+            }
+        }
+        return result
     }
 
     private val connectionTracker = DaemonConnectionTracker(intervalSeconds = 1.0, maxClosedConnections = 1000)
@@ -602,9 +760,6 @@ object DashboardDaemonClient {
                 txTotal = maxOf(current.txTotal, totalUp),
                 rxTotal = maxOf(current.rxTotal, totalDown),
             )
-        }
-        if (DataStore.serviceState.connected) {
-            goroutinesCount.value = 32 + (active.size * 2)
         }
     }
 
@@ -733,15 +888,13 @@ object DashboardDaemonClient {
                 activeConnections.value = activeSnapshot
                 closedConnections.value = closedSnapshot
                 allConnections.value = activeSnapshot + closedSnapshot
-                if (DataStore.serviceState.connected) {
-                    goroutinesCount.value = 32 + (activeSnapshot.size * 2)
-                }
             }
         } catch (_: Exception) {}
     }
 
     suspend fun pollProxiesOnce() = withContext(Dispatchers.IO) {
         val port = DataStore.effectiveClashPort()
+        if (port <= 0) return@withContext
         val url = "http://127.0.0.1:$port/proxies"
         try {
             val req = Request.Builder().url(url).build()
@@ -811,6 +964,7 @@ object DashboardDaemonClient {
                                         delayMap = delayMap,
                                         fixed = fixed,
                                         smartInfoMap = smartInfoMap,
+                                        selectable = type.equals("Selector", ignoreCase = true),
                                     )
                                 )
                             }
@@ -820,13 +974,6 @@ object DashboardDaemonClient {
                 }
             }
         } catch (_: Exception) {}
-    }
-
-    private suspend fun pollProxiesLoop() {
-        while (currentCoroutineContext().isActive) {
-            pollProxiesOnce()
-            delay(3000)
-        }
     }
 
     private suspend fun subscribeClashModeLoop() {
@@ -855,13 +1002,14 @@ object DashboardDaemonClient {
                     }
                     val stream = response.body?.byteStream() ?: return@use
                     val dis = DataInputStream(stream)
-                    while (currentCoroutineContext().isActive) {
+                    while (currentCoroutineContext().isActive && DataStore.serviceState.connected) {
                         val flag = dis.read()
                         if (flag == -1) break
                         val length = dis.readInt()
                         if (length < 0 || length > 1024 * 1024) break
                         val buffer = ByteArray(length)
                         dis.readFully(buffer)
+                        if (!currentCoroutineContext().isActive || !DataStore.serviceState.connected) break
                         if (flag == 0) {
                             val m = DaemonProto.parseClashMode(buffer)
                             if (m.isNotEmpty()) {
@@ -1170,8 +1318,35 @@ object DashboardDaemonClient {
     suspend fun testProxyDelay(proxyName: String): Int = triggerSingleProxyTest(proxyName)
 
     suspend fun selectOutbound(groupName: String, outboundName: String): Boolean = withContext(Dispatchers.IO) {
+        // 1. Primary: sing-box daemon.StartedService/SelectOutbound (works without Clash API)
+        if (DataStore.enableNativeDashboard) {
+            val dashPort = DataStore.effectiveDashboardPort()
+            if (dashPort > 0) {
+                try {
+                    val frame = DaemonProto.buildSelectOutboundRequest(groupName, outboundName)
+                    val request = Request.Builder()
+                        .url("http://127.0.0.1:$dashPort/daemon.StartedService/SelectOutbound")
+                        .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+                        .header("Content-Type", "application/grpc-web")
+                        .header("X-Grpc-Web", "1")
+                        .build()
+                    shortHttpClient.newCall(request).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            clientScope.launch {
+                                delay(300)
+                                detectExitIP()
+                            }
+                            return@withContext true
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        // 2. Fallback: Clash HTTP API
         val port = DataStore.effectiveClashPort()
-        val url = "http://127.0.0.1:$port/proxies/$groupName"
+        if (port <= 0) return@withContext false
+        val encodedGroup = java.net.URLEncoder.encode(groupName, "UTF-8")
+        val url = "http://127.0.0.1:$port/proxies/$encodedGroup"
         try {
             val json = JSONObject().put("name", outboundName)
             val body = json.toString().toRequestBody("application/json".toMediaType())
@@ -1193,6 +1368,7 @@ object DashboardDaemonClient {
 
     suspend fun clearFixedProxy(groupName: String): Boolean = withContext(Dispatchers.IO) {
         val port = DataStore.effectiveClashPort()
+        if (port <= 0) return@withContext false
         val encoded = java.net.URLEncoder.encode(groupName, "UTF-8")
         try {
             val req1 = Request.Builder().url("http://127.0.0.1:$port/proxies/$encoded/fixed").delete().build()
@@ -1210,11 +1386,36 @@ object DashboardDaemonClient {
         }
     }
 
+    private fun invokeDaemonUrlTest(outboundTag: String): Boolean {
+        if (!DataStore.enableNativeDashboard) return false
+        val dashPort = DataStore.effectiveDashboardPort()
+        if (dashPort <= 0) return false
+        return try {
+            val frame = DaemonProto.buildURLTestRequest(outboundTag)
+            val request = Request.Builder()
+                .url("http://127.0.0.1:$dashPort/daemon.StartedService/URLTest")
+                .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+                .header("Content-Type", "application/grpc-web")
+                .header("X-Grpc-Web", "1")
+                .build()
+            delayTestClient.newCall(request).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun triggerGroupDelayTest(
         groupName: String,
         timeout: Int = 10000,
     ): Boolean = withContext(Dispatchers.IO) {
         val group = proxyGroups.value.find { it.name.equals(groupName, ignoreCase = true) }
+        val isVirtualAll = groupName == "All proxies" && group?.type == "Outbounds"
+
+        // 1. Primary: native daemon URLTest RPC for real sing-box groups
+        if (!isVirtualAll && invokeDaemonUrlTest(groupName)) {
+            return@withContext true
+        }
+
         val targets = group?.all.orEmpty()
         val validTargets = targets.filter { tag ->
             !tag.equals("direct", ignoreCase = true) && !tag.equals("block", ignoreCase = true)
@@ -1226,9 +1427,11 @@ object DashboardDaemonClient {
 
         val total = validTargets.size
         var finished = 0
-        val currentProgress = groupTestProgress.value.toMutableMap()
-        currentProgress[groupName] = Pair(0, total)
-        groupTestProgress.value = currentProgress
+        synchronized(progressLock) {
+            val currentProgress = groupTestProgress.value.toMutableMap()
+            currentProgress[groupName] = Pair(0, total)
+            groupTestProgress.value = currentProgress
+        }
 
         val semaphore = Semaphore(10)
         coroutineScope {
@@ -1238,7 +1441,7 @@ object DashboardDaemonClient {
                         try {
                             triggerSingleProxyTest(targetProxy, timeout = timeout)
                         } finally {
-                            synchronized(this@DashboardDaemonClient) {
+                            synchronized(progressLock) {
                                 finished++
                                 val p = groupTestProgress.value.toMutableMap()
                                 p[groupName] = Pair(finished, total)
@@ -1250,9 +1453,11 @@ object DashboardDaemonClient {
             }.awaitAll()
         }
 
-        val p = groupTestProgress.value.toMutableMap()
-        p.remove(groupName)
-        groupTestProgress.value = p
+        synchronized(progressLock) {
+            val p = groupTestProgress.value.toMutableMap()
+            p.remove(groupName)
+            groupTestProgress.value = p
+        }
         updateProxyGroupsWithDelayCache()
         true
     }
@@ -1278,7 +1483,17 @@ object DashboardDaemonClient {
         proxyName: String,
         timeout: Int = 10000,
     ): Int = withContext(Dispatchers.IO) {
+        // 1. Primary: native daemon URLTest RPC
+        if (invokeDaemonUrlTest(proxyName)) {
+            delay(250)
+            val cached = proxyDelayCache[proxyName]
+            if (cached != null && cached > 0) {
+                return@withContext cached
+            }
+        }
+        // 2. Fallback: Clash HTTP API
         val port = DataStore.effectiveClashPort()
+        if (port <= 0) return@withContext proxyDelayCache[proxyName] ?: -1
         val encodedProxy = java.net.URLEncoder.encode(proxyName, "UTF-8")
         val candidateUrls = getCandidateTestUrls()
 
