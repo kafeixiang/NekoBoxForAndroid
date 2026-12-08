@@ -5212,6 +5212,32 @@ public class SingBoxOptions {
 
         public String tcp_prefix;
 
+        public String network_strategy;
+
+        public String fallback_delay;
+
+        public Boolean udp_disable_domain_unmapping;
+
+        public Boolean udp_connect;
+
+        public String udp_timeout;
+
+        public Boolean tls_fragment;
+
+        public String tls_fragment_fallback_delay;
+
+        public Boolean tls_record_fragment;
+
+        public String server;
+
+        public Boolean disable_cache;
+
+        public Boolean disable_optimistic_cache;
+
+        public Integer rewrite_ttl;
+
+        public String client_subnet;
+
     }
 
     public static class DNSRule_DefaultOptions extends DNSRule {

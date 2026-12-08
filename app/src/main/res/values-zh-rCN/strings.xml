@@ -730,12 +730,53 @@
     <!-- Reject Method -->
     <string name="route_reject_method">阻断拒绝模式</string>
     <string name="route_reject_method_summary">指定命中阻断规则时的网络拒绝行为</string>
+    <string name="route_reject_no_drop">禁用临时丢弃 (no_drop)</string>
+    <string name="route_reject_no_drop_summary">多次拒绝后不自动切换为静默丢弃</string>
     <string name="route_tcp_prefix">TCP 前缀混淆 (tcp_prefix)</string>
     <string name="route_tcp_prefix_summary">在发往出站的 TCP 连接开头插入自定义前缀数据（对抗特征阻断）</string>
     <string name="route_tcp_prefix_dialog_message">输入明文字符串（如伪造的 HTTP 请求）或 Base64 编码数据</string>
     <string name="reject_method_default">默认</string>
     <string name="reject_method_drop">丢弃 (Drop / 静默黑洞防探测)</string>
     <string name="reject_method_reply">拒绝 (Reply / 主动回复重置)</string>
+
+    <!-- Route Actions -->
+    <string name="route_action">路由动作</string>
+    <string name="route_outbound_title">出站目标</string>
+    <string name="route_match_category">匹配条件</string>
+    <string name="route_domain_title">域名</string>
+    <string name="route_domain_hint">每行或逗号分隔，例如 google.com、full:example.com、geosite:cn</string>
+    <string name="route_ip_title">目标 IP</string>
+    <string name="route_ip_hint">IP / 网段或 geoip，例如 1.1.1.1、10.0.0.0/8、geoip:private、geoip:cn</string>
+    <string name="route_port_title">目标端口</string>
+    <string name="route_port_hint">端口号或范围，例如 80、443、1000:2000</string>
+    <string name="route_source_ip_title">源 IP</string>
+    <string name="route_source_port_title">源端口</string>
+    <string name="route_network_title">传输协议 (TCP / UDP)</string>
+    <string name="route_protocol_title">已探测协议</string>
+    <string name="route_protocol_hint">匹配嗅探识别出的协议：tls, http, quic, dns, stun, bittorrent, dtls, ssh, rdp, ntp</string>
+    <string name="route_action_route">路由（指定代理 / 直连 / 节点）</string>
+    <string name="route_action_route_options">连接选项（TLS 分片 / 目标重定向）</string>
+    <string name="route_action_reject">拒绝（拦截流量）</string>
+    <string name="route_action_hijack_dns">劫持 DNS</string>
+    <string name="route_action_sniff">协议嗅探（识别域名与协议）</string>
+    <string name="route_action_resolve">域名解析（指定 DNS 策略）</string>
+    <string name="route_override_address">覆盖目标地址</string>
+    <string name="route_override_address_hint">将命中的连接重定向到指定 IP 或域名</string>
+    <string name="route_override_port">覆盖目标端口</string>
+    <string name="route_override_port_hint">将命中的连接重定向到指定端口（1–65535）</string>
+    <string name="route_tls_fragment_fallback_delay">TLS 分片回退延迟</string>
+    <string name="route_tls_fragment_fallback_delay_hint">分片握手失败时回退的等待时间，例如 500ms</string>
+    <string name="route_sniffers">限定嗅探协议</string>
+    <string name="route_sniffers_all_summary">全部协议（默认）</string>
+    <string name="route_sniff_timeout">首包等待超时</string>
+    <string name="route_sniff_timeout_hint">等待首包的最大时长（默认 300ms），避免服务端先发包的协议卡住</string>
+    <string name="route_resolve_strategy">IP 解析策略</string>
+    <string name="route_resolve_disable_cache">禁用 DNS 缓存</string>
+    <string name="route_resolve_disable_cache_summary">每次命中都实时查询，不使用本地缓存</string>
+    <string name="route_resolve_rewrite_ttl">重写缓存时长 TTL（秒）</string>
+    <string name="route_resolve_rewrite_ttl_hint">自定义 DNS 缓存有效期（秒），留空保持上游 TTL</string>
+    <string name="route_resolve_client_subnet">客户端子网 (ECS)</string>
+    <string name="route_options_empty_notice">请至少配置一项连接选项（覆盖地址/端口或 TLS 分片）。</string>
 
     <!-- Tun & DNS & Dial -->
     <string name="tun_udp_mapping">TUN UDP 映射模式</string>

@@ -329,5 +329,9 @@
     <color name="color_route_direct">#4CAF50</color>  <!-- 直连：绿色 -->
     <color name="color_route_proxy">#2196F3</color>   <!-- 代理：蓝色 -->
     <color name="color_route_config">#9C27B0</color>  <!-- 配置：紫色 -->
+    <color name="color_route_options">#00897B</color> <!-- 路由选项：青绿 -->
+    <color name="color_route_hijack_dns">#F4511E</color> <!-- 劫持 DNS：深橙 -->
+    <color name="color_route_sniff">#F9A825</color>   <!-- 嗅探：琥珀 -->
+    <color name="color_route_resolve">#D81B60</color> <!-- 解析：玫红 -->
 
 </resources>

@@ -18,6 +18,7 @@ import io.nekohasekai.sagernet.ktx.int
 import io.nekohasekai.sagernet.ktx.long
 import io.nekohasekai.sagernet.ktx.parsePort
 import io.nekohasekai.sagernet.ktx.string
+import io.nekohasekai.sagernet.ktx.stringSet
 import io.nekohasekai.sagernet.ktx.stringToInt
 import io.nekohasekai.sagernet.ktx.stringToIntIfExists
 import io.nekohasekai.sagernet.ktx.stringToLong
@@ -284,6 +285,27 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var routeWifiBSSID by profileCacheStore.string(Key.ROUTE_WIFI_BSSID)
     var routeRuleSetMatchSource by profileCacheStore.boolean(Key.ROUTE_RULESET_MATCH_SOURCE)
     var routeRejectMethod by profileCacheStore.string(Key.ROUTE_REJECT_METHOD)
+    var routeRejectNoDrop by profileCacheStore.boolean(Key.ROUTE_REJECT_NO_DROP)
+    var routeAction by profileCacheStore.string(Key.ROUTE_ACTION)
+    var routeOverrideAddress by profileCacheStore.string(Key.ROUTE_OVERRIDE_ADDRESS)
+    var routeOverridePort by profileCacheStore.stringToIntIfExists(Key.ROUTE_OVERRIDE_PORT)
+    var routeNetworkStrategy by profileCacheStore.string(Key.ROUTE_NETWORK_STRATEGY)
+    var routeFallbackDelay by profileCacheStore.string(Key.ROUTE_FALLBACK_DELAY)
+    var routeUdpDisableDomainUnmapping by profileCacheStore.boolean(Key.ROUTE_UDP_DISABLE_DOMAIN_UNMAPPING)
+    var routeUdpConnect by profileCacheStore.boolean(Key.ROUTE_UDP_CONNECT)
+    var routeUdpTimeout by profileCacheStore.string(Key.ROUTE_UDP_TIMEOUT)
+    var routeTlsFragment by profileCacheStore.boolean(Key.ROUTE_TLS_FRAGMENT)
+    var routeTlsFragmentFallbackDelay by profileCacheStore.string(Key.ROUTE_TLS_FRAGMENT_FALLBACK_DELAY)
+    var routeTlsRecordFragment by profileCacheStore.boolean(Key.ROUTE_TLS_RECORD_FRAGMENT)
+    var routeSniffTimeout by profileCacheStore.string(Key.ROUTE_SNIFF_TIMEOUT)
+    var routeSniffers by profileCacheStore.stringSet(Key.ROUTE_SNIFFERS)
+    var routeResolveServer by profileCacheStore.string(Key.ROUTE_RESOLVE_SERVER)
+    var routeResolveStrategy by profileCacheStore.string(Key.ROUTE_RESOLVE_STRATEGY)
+    var routeResolveTimeout by profileCacheStore.string(Key.ROUTE_RESOLVE_TIMEOUT)
+    var routeResolveDisableCache by profileCacheStore.boolean(Key.ROUTE_RESOLVE_DISABLE_CACHE)
+    var routeResolveDisableOptimisticCache by profileCacheStore.boolean(Key.ROUTE_RESOLVE_DISABLE_OPTIMISTIC_CACHE)
+    var routeResolveRewriteTTL by profileCacheStore.string(Key.ROUTE_RESOLVE_REWRITE_TTL)
+    var routeResolveClientSubnet by profileCacheStore.string(Key.ROUTE_RESOLVE_CLIENT_SUBNET)
     var routeIpVersion by profileCacheStore.stringToInt(Key.ROUTE_IP_VERSION)
     var routeClient by profileCacheStore.string(Key.ROUTE_CLIENT)
     var routeNetworkIsExpensive by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_EXPENSIVE)
@@ -331,28 +353,29 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var rulesFirstCreate by profileCacheStore.boolean("rulesFirstCreate")
 
-    var enableTLSFragment by configurationStore.boolean(Key.ENABLE_TLS_FRAGMENT)
-    var tlsRecordFragment by configurationStore.boolean(Key.TLS_RECORD_FRAGMENT)
-    var overrideAndroidVpn by configurationStore.boolean(Key.OVERRIDE_ANDROID_VPN)
-    var tcpMultiPath by configurationStore.boolean(Key.TCP_MULTI_PATH)
-    var udpFragment by configurationStore.boolean(Key.UDP_FRAGMENT)
-    var tcpFastOpen by configurationStore.boolean(Key.TCP_FAST_OPEN)
+    // Retired global GUI switches (husi parity): return fixed safe defaults to avoid ghost state
+    val enableTLSFragment: Boolean get() = false
+    val tlsRecordFragment: Boolean get() = false
+    val overrideAndroidVpn: Boolean get() = false
+    val tcpMultiPath: Boolean get() = false
+    val udpFragment: Boolean get() = false
+    val tcpFastOpen: Boolean get() = false
 
-    var storeCacheFile by configurationStore.boolean(Key.STORE_CACHE_FILE) { true }
+    val storeCacheFile: Boolean get() = true
     var optimisticDns by configurationStore.boolean(Key.OPTIMISTIC_DNS)
-    var fakeDnsExclude by configurationStore.string(Key.FAKE_DNS_EXCLUDE)
-    var dnsClientSubnet by configurationStore.string(Key.DNS_CLIENT_SUBNET)
-    var dnsCacheCapacity by configurationStore.int(Key.DNS_CACHE_CAPACITY) { 1024 }
-    var dnsDisableCache by configurationStore.boolean(Key.DNS_DISABLE_CACHE) { false }
-    var dnsDisableExpire by configurationStore.boolean(Key.DNS_DISABLE_EXPIRE) { false }
-    var dnsIndependentCache by configurationStore.boolean(Key.DNS_INDEPENDENT_CACHE) { false }
-    var dnsReverseMapping by configurationStore.boolean(Key.DNS_REVERSE_MAPPING) { false }
+    val fakeDnsExclude: String get() = ""
+    val dnsClientSubnet: String get() = ""
+    val dnsCacheCapacity: Int get() = 1024
+    val dnsDisableCache: Boolean get() = false
+    val dnsDisableExpire: Boolean get() = false
+    val dnsIndependentCache: Boolean get() = false
+    val dnsReverseMapping: Boolean get() = false
 
-    var strictRoute by configurationStore.boolean(Key.STRICT_ROUTE) { false }
-    var tunUdpTimeout by configurationStore.int(Key.TUN_UDP_TIMEOUT) { 300 }
-    var tunUdpMapping by configurationStore.string(Key.TUN_UDP_MAPPING)
-    var tunUdpFiltering by configurationStore.string(Key.TUN_UDP_FILTERING)
-    var tunExcludeMptcp by configurationStore.boolean(Key.TUN_EXCLUDE_MPTCP) { false }
+    val strictRoute: Boolean get() = false
+    val tunUdpTimeout: Int get() = 300
+    val tunUdpMapping: String get() = ""
+    val tunUdpFiltering: String get() = ""
+    val tunExcludeMptcp: Boolean get() = false
     var enableNTP by configurationStore.boolean(Key.ENABLE_NTP)
     var ntpServer by configurationStore.string(Key.NTP_SERVER) { "time.apple.com" }
     var defaultNetworkStrategy by configurationStore.string(Key.DEFAULT_NETWORK_STRATEGY)

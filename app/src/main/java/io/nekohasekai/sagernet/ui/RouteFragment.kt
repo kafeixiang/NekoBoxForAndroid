@@ -284,14 +284,23 @@ class RouteFragment : ToolbarFragment(R.layout.layout_route), Toolbar.OnMenuItem
                 rule = ruleEntity
                 profileName.text = rule.displayName()
                 profileType.text = rule.mkSummary()
-                routeOutbound.text = rule.displayOutbound()
+                routeOutbound.text = rule.displayAction()
 
-                // 根据路由类型设置文字颜色
-                val colorRes = when (rule.outbound) {
-                    -2L -> R.color.color_route_block   // 屏蔽：红色
-                    -1L -> R.color.color_route_direct  // 直连：绿色
-                    0L -> R.color.color_route_proxy    // 代理：蓝色
-                    else -> R.color.color_route_config // 配置：紫色
+                // 根据路由动作与类型设置文字颜色
+                val colorRes = when (rule.effectiveAction()) {
+                    RuleEntity.ACTION_ROUTE -> when (rule.outbound) {
+                        -2L -> R.color.color_route_block   // 屏蔽：红色
+                        -1L -> R.color.color_route_direct  // 直连：绿色
+                        0L -> R.color.color_route_proxy    // 代理：蓝色
+                        else -> R.color.color_route_config // 配置：紫色
+                    }
+
+                    RuleEntity.ACTION_REJECT -> R.color.color_route_block
+                    RuleEntity.ACTION_ROUTE_OPTIONS -> R.color.color_route_options
+                    RuleEntity.ACTION_HIJACK_DNS -> R.color.color_route_hijack_dns
+                    RuleEntity.ACTION_SNIFF -> R.color.color_route_sniff
+                    RuleEntity.ACTION_RESOLVE -> R.color.color_route_resolve
+                    else -> R.color.color_route_config
                 }
                 routeOutbound.setTextColor(ContextCompat.getColor(itemView.context, colorRes))
 

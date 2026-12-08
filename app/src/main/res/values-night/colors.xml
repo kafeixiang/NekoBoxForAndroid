@@ -10,6 +10,10 @@
     <color name="color_route_direct">#66BB6A</color>  <!-- 直连：浅绿 -->
     <color name="color_route_proxy">#42A5F5</color>   <!-- 代理：浅蓝 -->
     <color name="color_route_config">#AB47BC</color>  <!-- 配置：浅紫 -->
+    <color name="color_route_options">#4DB6AC</color> <!-- 路由选项：浅青 -->
+    <color name="color_route_hijack_dns">#FF8A65</color> <!-- 劫持 DNS：浅橙 -->
+    <color name="color_route_sniff">#FFD54F</color>   <!-- 嗅探：浅黄 -->
+    <color name="color_route_resolve">#F06292</color> <!-- 解析：浅玫红 -->
 
     <!-- 立体卡片色调提升表面色（深色，#121212 底 + 各 primary 11% 染色） -->
     <color name="card_elevated_pink">#2A131B</color>

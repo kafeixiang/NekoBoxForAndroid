@@ -818,12 +818,53 @@
     <!-- Reject Method -->
     <string name="route_reject_method">Reject Mode</string>
     <string name="route_reject_method_summary">Action behavior when reject/block matches</string>
+    <string name="route_reject_no_drop">Disable Temporary Drop (no_drop)</string>
+    <string name="route_reject_no_drop_summary">Do not temporarily drop connections after repeated rejections</string>
     <string name="route_tcp_prefix">TCP Prefix</string>
     <string name="route_tcp_prefix_summary">Prepend custom prefix data to outbound TCP connections (anti-censorship)</string>
     <string name="route_tcp_prefix_dialog_message">Enter plain text (e.g. fake HTTP request) or Base64 encoded string</string>
     <string name="reject_method_default">Default</string>
     <string name="reject_method_drop">Drop (Silent Blackhole)</string>
     <string name="reject_method_reply">Reply (Immediate RST/Unreachable)</string>
+
+    <!-- Route Actions -->
+    <string name="route_action">Route Action</string>
+    <string name="route_outbound_title">Outbound</string>
+    <string name="route_match_category">Match Conditions</string>
+    <string name="route_domain_title">Domain</string>
+    <string name="route_domain_hint">One per line or comma-separated (e.g. google.com, full:example.com, geosite:cn)</string>
+    <string name="route_ip_title">Destination IP</string>
+    <string name="route_ip_hint">IP/CIDR or geoip (e.g. 1.1.1.1, 10.0.0.0/8, geoip:private, geoip:cn)</string>
+    <string name="route_port_title">Destination Port</string>
+    <string name="route_port_hint">Port or range (e.g. 80, 443, 1000:2000)</string>
+    <string name="route_source_ip_title">Source IP</string>
+    <string name="route_source_port_title">Source Port</string>
+    <string name="route_network_title">Transport Network</string>
+    <string name="route_protocol_title">Sniffed Protocol</string>
+    <string name="route_protocol_hint">Match sniffed protocol: tls, http, quic, dns, stun, bittorrent, dtls, ssh, rdp, ntp</string>
+    <string name="route_action_route">Route (Send to Outbound)</string>
+    <string name="route_action_route_options">Route Options (TLS Fragment / Redirect)</string>
+    <string name="route_action_reject">Reject (Block Traffic)</string>
+    <string name="route_action_hijack_dns">Hijack DNS</string>
+    <string name="route_action_sniff">Sniff Protocol</string>
+    <string name="route_action_resolve">Resolve Domain (DNS)</string>
+    <string name="route_override_address">Override Address</string>
+    <string name="route_override_address_hint">Redirect matched connections to a specific IP or domain</string>
+    <string name="route_override_port">Override Port</string>
+    <string name="route_override_port_hint">Redirect matched connections to a specific port (1–65535)</string>
+    <string name="route_tls_fragment_fallback_delay">TLS Fragment Fallback Delay</string>
+    <string name="route_tls_fragment_fallback_delay_hint">Wait time before fallback when fragmentation fails, e.g. 500ms</string>
+    <string name="route_sniffers">Sniffer Protocols</string>
+    <string name="route_sniffers_all_summary">All protocols (default)</string>
+    <string name="route_sniff_timeout">Sniff Timeout</string>
+    <string name="route_sniff_timeout_hint">Max wait for first packet (default 300ms) so server-first protocols do not stall</string>
+    <string name="route_resolve_strategy">IP Resolve Strategy</string>
+    <string name="route_resolve_disable_cache">Disable Cache</string>
+    <string name="route_resolve_disable_cache_summary">Always query DNS without using local cache</string>
+    <string name="route_resolve_rewrite_ttl">Rewrite TTL (Seconds)</string>
+    <string name="route_resolve_rewrite_ttl_hint">Override DNS cache TTL in seconds (leave empty for original TTL)</string>
+    <string name="route_resolve_client_subnet">Client Subnet (ECS)</string>
+    <string name="route_options_empty_notice">Please configure at least one option for the route-options action.</string>
 
     <!-- Tun & DNS & Dial -->
     <string name="tun_udp_mapping">TUN UDP Mapping Mode</string>

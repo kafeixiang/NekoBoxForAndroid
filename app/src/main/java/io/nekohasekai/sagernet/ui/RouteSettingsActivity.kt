@@ -16,9 +16,11 @@ import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.preference.EditTextPreference
+import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreference
 import com.github.shadowsocks.plugin.Empty
 import com.github.shadowsocks.plugin.fragment.AlertDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -29,6 +31,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
+import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.ktx.app
@@ -40,6 +43,7 @@ import io.nekohasekai.sagernet.widget.ListListener
 import io.nekohasekai.sagernet.widget.OutboundPreference
 import kotlinx.parcelize.Parcelize
 import moe.matsuri.nb4a.ui.EditConfigPreference
+import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 @Suppress("UNCHECKED_CAST")
 class RouteSettingsActivity(
@@ -68,19 +72,25 @@ class RouteSettingsActivity(
         DataStore.routeProtocol = protocol
         DataStore.routeRuleSet = ruleset
         DataStore.routeInvert = invert
-        DataStore.routeIpIsPrivate = ipIsPrivate
-        DataStore.routeSourceIpIsPrivate = sourceIpIsPrivate
         DataStore.routeNetworkType = networkType
         DataStore.routeWifiSSID = wifiSsid
         DataStore.routeWifiBSSID = wifiBssid
-        DataStore.routeRuleSetMatchSource = ruleSetIpCIDRMatchSource
+        DataStore.routeAction = effectiveAction()
         DataStore.routeRejectMethod = rejectMethod
-        DataStore.routeIpVersion = ipVersion
         DataStore.routeClient = client
         DataStore.routeNetworkIsExpensive = networkIsExpensive
-        DataStore.routeNetworkIsConstrained = networkIsConstrained
-        DataStore.routeTcpPrefix = tcpPrefix
         DataStore.routeClashMode = clashMode
+        DataStore.routeOverrideAddress = overrideAddress
+        DataStore.routeOverridePort = overridePort
+        DataStore.routeTlsFragment = tlsFragment
+        DataStore.routeTlsFragmentFallbackDelay = tlsFragmentFallbackDelay
+        DataStore.routeTlsRecordFragment = tlsRecordFragment
+        DataStore.routeSniffTimeout = sniffTimeout
+        DataStore.routeSniffers = sniffers
+        DataStore.routeResolveStrategy = resolveStrategy
+        DataStore.routeResolveDisableCache = resolveDisableCache
+        DataStore.routeResolveRewriteTTL = if (resolveRewriteTTL >= 0) resolveRewriteTTL.toString() else ""
+        DataStore.routeResolveClientSubnet = resolveClientSubnet
         DataStore.routeOutboundRule = outbound
         DataStore.routeOutbound = when (outbound) {
             0L -> 0
@@ -103,19 +113,25 @@ class RouteSettingsActivity(
         protocol = DataStore.routeProtocol
         ruleset = DataStore.routeRuleSet
         invert = DataStore.routeInvert
-        ipIsPrivate = DataStore.routeIpIsPrivate
-        sourceIpIsPrivate = DataStore.routeSourceIpIsPrivate
         networkType = DataStore.routeNetworkType
         wifiSsid = DataStore.routeWifiSSID
         wifiBssid = DataStore.routeWifiBSSID
-        ruleSetIpCIDRMatchSource = DataStore.routeRuleSetMatchSource
+        action = DataStore.routeAction.ifBlank { RuleEntity.ACTION_ROUTE }
         rejectMethod = DataStore.routeRejectMethod
-        ipVersion = DataStore.routeIpVersion
         client = DataStore.routeClient
         networkIsExpensive = DataStore.routeNetworkIsExpensive
-        networkIsConstrained = DataStore.routeNetworkIsConstrained
-        tcpPrefix = DataStore.routeTcpPrefix
         clashMode = DataStore.routeClashMode
+        overrideAddress = DataStore.routeOverrideAddress
+        overridePort = DataStore.routeOverridePort
+        tlsFragment = DataStore.routeTlsFragment
+        tlsFragmentFallbackDelay = DataStore.routeTlsFragmentFallbackDelay
+        tlsRecordFragment = DataStore.routeTlsRecordFragment
+        sniffTimeout = DataStore.routeSniffTimeout
+        sniffers = DataStore.routeSniffers
+        resolveStrategy = DataStore.routeResolveStrategy
+        resolveDisableCache = DataStore.routeResolveDisableCache
+        resolveRewriteTTL = DataStore.routeResolveRewriteTTL.trim().toIntOrNull()?.takeIf { it >= 0 } ?: -1
+        resolveClientSubnet = DataStore.routeResolveClientSubnet
         outbound = when (DataStore.routeOutbound) {
             0 -> 0L
             1 -> -1L
@@ -164,6 +180,7 @@ class RouteSettingsActivity(
             DataStore.routeOutboundRule = profile.id
             onMainDispatcher {
                 outbound.value = OutboundPreference.VALUE_SELECT_PROFILE
+                updateActionVisibility(outboundValue = OutboundPreference.VALUE_SELECT_PROFILE)
             }
         }
     }
@@ -174,15 +191,116 @@ class RouteSettingsActivity(
         apps.postUpdate()
     }
 
+    lateinit var routeActionPref: SimpleMenuPreference
     lateinit var outbound: OutboundPreference
     lateinit var apps: AppListPreference
 
+    lateinit var rejectMethodPref: SimpleMenuPreference
+
+    lateinit var overrideAddressPref: EditTextPreference
+    lateinit var overridePortPref: EditTextPreference
+    lateinit var tlsFragmentPref: SwitchPreference
+    lateinit var tlsFragmentFallbackDelayPref: EditTextPreference
+    lateinit var tlsRecordFragmentPref: SwitchPreference
+
+    lateinit var sniffersPref: MultiSelectListPreference
+    lateinit var sniffTimeoutPref: EditTextPreference
+
+    lateinit var resolveStrategyPref: SimpleMenuPreference
+    lateinit var resolveDisableCachePref: SwitchPreference
+    lateinit var resolveRewriteTTLPref: EditTextPreference
+    lateinit var resolveClientSubnetPref: EditTextPreference
+
+    lateinit var networkTypePref: SimpleMenuPreference
+    lateinit var wifiSsidPref: EditTextPreference
+    lateinit var wifiBssidPref: EditTextPreference
+
+    private fun updateActionVisibility(
+        action: String = routeActionPref.value ?: RuleEntity.ACTION_ROUTE,
+        outboundValue: String = outbound.value ?: "0",
+        tlsFragmentEnabled: Boolean = tlsFragmentPref.isChecked,
+    ) {
+        val effectiveAction = action.ifBlank { RuleEntity.ACTION_ROUTE }
+        val isRoute = effectiveAction == RuleEntity.ACTION_ROUTE
+        val isRouteBlock = isRoute && outboundValue == "2"
+        val isReject = effectiveAction == RuleEntity.ACTION_REJECT
+        val isRouteOptions = effectiveAction == RuleEntity.ACTION_ROUTE_OPTIONS
+        val isSniff = effectiveAction == RuleEntity.ACTION_SNIFF
+        val isResolve = effectiveAction == RuleEntity.ACTION_RESOLVE
+
+        outbound.isVisible = isRoute
+        rejectMethodPref.isVisible = isReject || isRouteBlock
+
+        overrideAddressPref.isVisible = isRouteOptions
+        overridePortPref.isVisible = isRouteOptions
+        tlsFragmentPref.isVisible = isRouteOptions
+        tlsFragmentFallbackDelayPref.isVisible = isRouteOptions && tlsFragmentEnabled
+        tlsRecordFragmentPref.isVisible = isRouteOptions
+
+        sniffersPref.isVisible = isSniff
+        sniffTimeoutPref.isVisible = isSniff
+
+        resolveStrategyPref.isVisible = isResolve
+        resolveDisableCachePref.isVisible = isResolve
+        resolveRewriteTTLPref.isVisible = isResolve
+        resolveClientSubnetPref.isVisible = isResolve
+    }
+
+    private fun updateWifiVisibility(
+        networkType: String = networkTypePref.value ?: "",
+    ) {
+        val showWifi = networkType == "wifi" ||
+            !wifiSsidPref.text.isNullOrBlank() ||
+            !wifiBssidPref.text.isNullOrBlank()
+        wifiSsidPref.isVisible = showWifi
+        wifiBssidPref.isVisible = showWifi
+    }
+
     fun PreferenceFragmentCompat.viewCreated(view: View, savedInstanceState: Bundle?) {
+        routeActionPref = findPreference(Key.ROUTE_ACTION)!!
         outbound = findPreference(Key.ROUTE_OUTBOUND)!!
         apps = findPreference(Key.ROUTE_PACKAGES)!!
 
+        rejectMethodPref = findPreference(Key.ROUTE_REJECT_METHOD)!!
+
+        overrideAddressPref = findPreference(Key.ROUTE_OVERRIDE_ADDRESS)!!
+        overridePortPref = findPreference(Key.ROUTE_OVERRIDE_PORT)!!
+        tlsFragmentPref = findPreference(Key.ROUTE_TLS_FRAGMENT)!!
+        tlsFragmentFallbackDelayPref = findPreference(Key.ROUTE_TLS_FRAGMENT_FALLBACK_DELAY)!!
+        tlsRecordFragmentPref = findPreference(Key.ROUTE_TLS_RECORD_FRAGMENT)!!
+
+        sniffersPref = findPreference(Key.ROUTE_SNIFFERS)!!
+        sniffTimeoutPref = findPreference(Key.ROUTE_SNIFF_TIMEOUT)!!
+
+        resolveStrategyPref = findPreference(Key.ROUTE_RESOLVE_STRATEGY)!!
+        resolveDisableCachePref = findPreference(Key.ROUTE_RESOLVE_DISABLE_CACHE)!!
+        resolveRewriteTTLPref = findPreference(Key.ROUTE_RESOLVE_REWRITE_TTL)!!
+        resolveClientSubnetPref = findPreference(Key.ROUTE_RESOLVE_CLIENT_SUBNET)!!
+
+        networkTypePref = findPreference(Key.ROUTE_NETWORK_TYPE)!!
+        wifiSsidPref = findPreference(Key.ROUTE_WIFI_SSID)!!
+        wifiBssidPref = findPreference(Key.ROUTE_WIFI_BSSID)!!
+
+        overridePortPref.setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
+        resolveRewriteTTLPref.setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+
+        sniffersPref.summaryProvider = Preference.SummaryProvider<MultiSelectListPreference> { pref ->
+            val selected = pref.values
+            if (selected.isNullOrEmpty()) {
+                pref.context.getString(R.string.route_sniffers_all_summary)
+            } else {
+                selected.sorted().joinToString(", ")
+            }
+        }
+
+        routeActionPref.setOnPreferenceChangeListener { _, newValue ->
+            updateActionVisibility(action = newValue.toString())
+            true
+        }
+
         outbound.setOnPreferenceChangeListener { _, newValue ->
-            if (newValue.toString() == OutboundPreference.VALUE_SELECT_PROFILE) {
+            val valueStr = newValue.toString()
+            if (valueStr == OutboundPreference.VALUE_SELECT_PROFILE) {
                 selectProfileForAdd.launch(
                     Intent(
                         this@RouteSettingsActivity, ProfileSelectActivity::class.java
@@ -194,8 +312,32 @@ class RouteSettingsActivity(
                 )
                 false
             } else {
+                updateActionVisibility(outboundValue = valueStr)
                 true
             }
+        }
+
+        tlsFragmentPref.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (enabled && tlsRecordFragmentPref.isChecked) {
+                tlsRecordFragmentPref.isChecked = false
+            }
+            updateActionVisibility(tlsFragmentEnabled = enabled)
+            true
+        }
+
+        tlsRecordFragmentPref.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (enabled && tlsFragmentPref.isChecked) {
+                tlsFragmentPref.isChecked = false
+                updateActionVisibility(tlsFragmentEnabled = false)
+            }
+            true
+        }
+
+        networkTypePref.setOnPreferenceChangeListener { _, newValue ->
+            updateWifiVisibility(networkType = newValue.toString())
+            true
         }
 
         apps.setOnPreferenceClickListener {
@@ -206,6 +348,9 @@ class RouteSettingsActivity(
             )
             true
         }
+
+        updateActionVisibility()
+        updateWifiVisibility()
     }
 
     fun displayPreferenceDialog(preference: Preference): Boolean {
@@ -319,12 +464,22 @@ class RouteSettingsActivity(
         }
 
         val editingId = DataStore.editingId
+        val preview = RuleEntity().apply { serialize() }
+        if (preview.effectiveAction() == RuleEntity.ACTION_ROUTE_OPTIONS && !preview.hasRouteOptions()) {
+            onMainDispatcher {
+                MaterialAlertDialogBuilder(this@RouteSettingsActivity).setTitle(R.string.empty_route)
+                    .setMessage(R.string.route_options_empty_notice)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            return
+        }
         if (editingId == 0L) {
             if (intent.hasExtra(EXTRA_PACKAGE_NAME)) {
                 setResult(RESULT_OK, Intent())
             }
 
-            ProfileManager.createRule(RuleEntity().apply { serialize() })
+            ProfileManager.createRule(preview)
         } else {
             val entity = SagerDatabase.rulesDao.getById(DataStore.editingId)
             if (entity == null) {

@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.bg.VpnService
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyEntity.Companion.TYPE_CONFIG
+import io.nekohasekai.sagernet.database.RuleEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.ktx.Logs
 import io.nekohasekai.sagernet.fmt.ConfigBuildResult.IndexEntity
@@ -180,7 +181,11 @@ fun buildConfig(
     val extraRules = if (forTest) listOf() else SagerDatabase.rulesDao.enabledRules()
     val extraProxies =
         if (forTest) mapOf() else SagerDatabase.proxyDao.getEntities(extraRules.mapNotNull { rule ->
-            rule.outbound.takeIf { it > 0 && it != proxy.id }
+            if (rule.effectiveAction() == RuleEntity.ACTION_ROUTE) {
+                rule.outbound.takeIf { it > 0 && it != proxy.id }
+            } else {
+                null
+            }
         }.toHashSet().toList()).filter { it.canRunOrInternal() }.associateBy { it.id }
     val buildSelector = !forTest && group?.isSelector == true && !forExport
     val userDNSRuleList = mutableListOf<DNSRule_DefaultOptions>()
@@ -880,12 +885,6 @@ fun buildConfig(
                 if (rule.invert) {
                     invert = true
                 }
-                if (rule.ipIsPrivate) {
-                    ip_is_private = true
-                }
-                if (rule.sourceIpIsPrivate) {
-                    source_ip_is_private = true
-                }
                 if (rule.networkType.isNotBlank()) {
                     network_type = listOf(rule.networkType)
                 }
@@ -895,20 +894,11 @@ fun buildConfig(
                 if (rule.wifiBssid.isNotBlank()) {
                     wifi_bssid = rule.wifiBssid.listByLineOrComma()
                 }
-                if (rule.ruleSetIpCIDRMatchSource) {
-                    rule_set_ip_cidr_match_source = true
-                }
-                if (rule.ipVersion == 4 || rule.ipVersion == 6) {
-                    ip_version = rule.ipVersion
-                }
                 if (rule.client.isNotBlank()) {
                     client = rule.client.listByLineOrComma()
                 }
                 if (rule.networkIsExpensive) {
                     network_is_expensive = true
-                }
-                if (rule.networkIsConstrained) {
-                    network_is_constrained = true
                 }
                 if (rule.clashMode.isNotBlank()) {
                     clash_mode = rule.clashMode
@@ -945,20 +935,11 @@ fun buildConfig(
                 if (rule.protocol.isNotBlank()) {
                     protocol = rule.protocol.listByLineOrComma()
                 }
-                if (rule.tcpPrefix.isNotBlank()) {
-                    val raw = rule.tcpPrefix.trim()
-                    tcp_prefix = if (raw.matches(Regex("^[A-Za-z0-9+/=]+$")) && raw.length % 4 == 0) {
-                        raw
-                    } else {
-                        android.util.Base64.encodeToString(raw.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
-                    }
-                }
 
                 fun makeDnsRuleObj(): DNSRule_DefaultOptions {
                     return DNSRule_DefaultOptions().apply {
                         if (uidList.isNotEmpty()) user_id = uidList
                         domainList?.let { makeSingBoxRule(it) }
-                        if (rule.ipVersion == 4 || rule.ipVersion == 6) ip_version = rule.ipVersion
                         if (rule.client.isNotBlank()) client = rule.client.listByLineOrComma()
                         if (rule.invert) invert = true
                         if (rule.ruleset.isNotBlank()) {
@@ -967,66 +948,77 @@ fun buildConfig(
                                 if (it.isNotBlank()) rule_set.add(it)
                             }
                         }
-                        if (rule.ipIsPrivate) ip_is_private = true
-                        if (rule.ruleSetIpCIDRMatchSource) rule_set_ip_cidr_match_source = true
                         if (rule.clashMode.isNotBlank()) clash_mode = rule.clashMode
                     }
                 }
 
-                when (rule.outbound) {
-                    -1L -> {
-                        userDNSRuleList += makeDnsRuleObj().apply {
-                            server = "dns-direct"
+                when (rule.effectiveAction()) {
+                    RuleEntity.ACTION_ROUTE -> {
+                        when (rule.outbound) {
+                            -1L -> {
+                                userDNSRuleList += makeDnsRuleObj().apply {
+                                    server = "dns-direct"
+                                }
+                            }
+
+                            0L -> {
+                                if (useFakeDns) userDNSRuleList += makeDnsRuleObj().apply {
+                                    server = "dns-fake"
+                                    inbound = listOf("tun-in")
+                                    query_type = listOf("A", "AAAA")
+                                }
+                                userDNSRuleList += makeDnsRuleObj().apply {
+                                    server = "dns-remote"
+                                }
+                            }
+
+                            -2L -> {
+                                userDNSRuleList += makeDnsRuleObj().apply {
+                                    action = "reject"
+                                }
+                            }
                         }
                     }
 
-                    0L -> {
-                        if (useFakeDns) userDNSRuleList += makeDnsRuleObj().apply {
-                            server = "dns-fake"
-                            inbound = listOf("tun-in")
-                            query_type = listOf("A", "AAAA")
-                        }
-                        userDNSRuleList += makeDnsRuleObj().apply {
-                            server = "dns-remote"
-                        }
-                    }
-
-                    -2L -> {
+                    RuleEntity.ACTION_REJECT -> {
                         userDNSRuleList += makeDnsRuleObj().apply {
                             action = "reject"
                         }
                     }
                 }
 
-                outbound = when (val outId = rule.outbound) {
-                    0L -> TAG_PROXY
-                    -1L -> TAG_BYPASS
-                    -2L -> TAG_BLOCK
-                    else -> if (outId == proxy.id) TAG_PROXY else tagMap[outId] ?: ""
-                }
-
                 _hack_custom_config = rule.config
             }
 
-            if (!ruleObj.checkEmpty()) {
-                if (ruleObj.outbound.isNullOrBlank()) {
+            val resolvedOutbound = when (val outId = rule.outbound) {
+                0L -> TAG_PROXY
+                -1L -> TAG_BYPASS
+                -2L -> TAG_BLOCK
+                else -> if (outId == proxy.id) TAG_PROXY else tagMap[outId] ?: ""
+            }
+            when (applyRouteRuleAction(rule, ruleObj, resolvedOutbound)) {
+                RouteActionApplyResult.APPLIED -> {
+                    route.rules.add(ruleObj)
+                    route.rule_set.addAll(ruleSets)
+                }
+
+                RouteActionApplyResult.MISSING_OUTBOUND -> {
                     Toast.makeText(
                         SagerNet.application,
                         "Warning: " + rule.displayName() + ": A non-existent outbound was specified.",
                         Toast.LENGTH_LONG
                     ).show()
-                } else {
-                    // block 改用新的写法
-                    if (ruleObj.outbound == TAG_BLOCK) {
-                        ruleObj.outbound = null
-                        ruleObj.action = "reject"
-                        if (rule.rejectMethod.isNotBlank()) {
-                            ruleObj.method = rule.rejectMethod
-                        }
-                    }
-                    route.rules.add(ruleObj)
-                    route.rule_set.addAll(ruleSets)
                 }
+
+                RouteActionApplyResult.EMPTY_ROUTE_OPTIONS -> {
+                    Toast.makeText(
+                        SagerNet.application,
+                        "Warning: " + rule.displayName() + ": Empty route-options action skipped.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                RouteActionApplyResult.EMPTY_MATCHERS -> Unit
             }
         }
 
@@ -1307,6 +1299,101 @@ fun buildConfig(
         )
     }
 
+}
+
+internal enum class RouteActionApplyResult {
+    APPLIED,
+    EMPTY_MATCHERS,
+    MISSING_OUTBOUND,
+    EMPTY_ROUTE_OPTIONS,
+}
+
+internal fun applyRouteRuleAction(
+    rule: RuleEntity,
+    ruleObj: Rule_DefaultOptions,
+    resolvedOutbound: String,
+): RouteActionApplyResult {
+    val effectiveAction = rule.effectiveAction()
+    val hasMatchersOrCustom = !ruleObj.checkEmpty()
+
+    return when (effectiveAction) {
+        RuleEntity.ACTION_ROUTE -> {
+            if (!hasMatchersOrCustom) return RouteActionApplyResult.EMPTY_MATCHERS
+            if (resolvedOutbound.isBlank()) return RouteActionApplyResult.MISSING_OUTBOUND
+            if (resolvedOutbound == TAG_BLOCK) {
+                ruleObj.outbound = null
+                ruleObj.action = RuleEntity.ACTION_REJECT
+                if (rule.rejectMethod.isNotBlank()) {
+                    ruleObj.method = rule.rejectMethod
+                }
+            } else {
+                ruleObj.outbound = resolvedOutbound
+            }
+            RouteActionApplyResult.APPLIED
+        }
+
+        RuleEntity.ACTION_REJECT -> {
+            if (!hasMatchersOrCustom) return RouteActionApplyResult.EMPTY_MATCHERS
+            ruleObj.outbound = null
+            ruleObj.action = RuleEntity.ACTION_REJECT
+            if (rule.rejectMethod.isNotBlank()) {
+                ruleObj.method = rule.rejectMethod
+            }
+            RouteActionApplyResult.APPLIED
+        }
+
+        RuleEntity.ACTION_HIJACK_DNS -> {
+            if (!hasMatchersOrCustom) return RouteActionApplyResult.EMPTY_MATCHERS
+            ruleObj.outbound = null
+            ruleObj.action = RuleEntity.ACTION_HIJACK_DNS
+            RouteActionApplyResult.APPLIED
+        }
+
+        RuleEntity.ACTION_ROUTE_OPTIONS -> {
+            val hasCustom = !ruleObj._hack_custom_config.isNullOrBlank()
+            if (!rule.hasRouteOptions() && !hasCustom) {
+                return RouteActionApplyResult.EMPTY_ROUTE_OPTIONS
+            }
+            ruleObj.outbound = null
+            ruleObj.action = RuleEntity.ACTION_ROUTE_OPTIONS
+            ruleObj.override_address = rule.overrideAddress.trim().takeIf { it.isNotBlank() }
+            ruleObj.override_port = rule.overridePort.takeIf { it in 1..65535 }
+            if (rule.tlsFragment) {
+                ruleObj.tls_fragment = true
+                ruleObj.tls_fragment_fallback_delay = rule.tlsFragmentFallbackDelay.trim().takeIf { it.isNotBlank() }
+            } else if (rule.tlsRecordFragment) {
+                ruleObj.tls_record_fragment = true
+            }
+            RouteActionApplyResult.APPLIED
+        }
+
+        RuleEntity.ACTION_SNIFF -> {
+            ruleObj.outbound = null
+            ruleObj.action = RuleEntity.ACTION_SNIFF
+            ruleObj.sniffer = rule.sniffers.filter { it.isNotBlank() }.sorted().takeIf { it.isNotEmpty() }
+            ruleObj.timeout = rule.sniffTimeout.trim().takeIf { it.isNotBlank() }
+            RouteActionApplyResult.APPLIED
+        }
+
+        RuleEntity.ACTION_RESOLVE -> {
+            ruleObj.outbound = null
+            ruleObj.action = RuleEntity.ACTION_RESOLVE
+            ruleObj.strategy = rule.resolveStrategy.trim().takeIf { it.isNotBlank() }
+            if (rule.resolveDisableCache) {
+                ruleObj.disable_cache = true
+            }
+            ruleObj.rewrite_ttl = rule.resolveRewriteTTL.takeIf { it >= 0 }
+            ruleObj.client_subnet = rule.resolveClientSubnet.trim().takeIf { it.isNotBlank() }
+            RouteActionApplyResult.APPLIED
+        }
+
+        else -> {
+            if (!hasMatchersOrCustom) return RouteActionApplyResult.EMPTY_MATCHERS
+            ruleObj.outbound = null
+            ruleObj.action = effectiveAction
+            RouteActionApplyResult.APPLIED
+        }
+    }
 }
 
 internal fun isLocalTcpPortAvailable(port: Int, bindHost: String = "127.0.0.1"): Boolean {

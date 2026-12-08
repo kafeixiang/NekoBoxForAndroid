@@ -322,6 +322,66 @@
         <item>reply</item>
     </string-array>
 
+    <string-array name="route_action_entries">
+        <item>@string/route_action_route</item>
+        <item>@string/route_action_route_options</item>
+        <item>@string/route_action_reject</item>
+        <item>@string/route_action_hijack_dns</item>
+        <item>@string/route_action_sniff</item>
+        <item>@string/route_action_resolve</item>
+    </string-array>
+
+    <string-array name="route_action_values">
+        <item>route</item>
+        <item>route-options</item>
+        <item>reject</item>
+        <item>hijack-dns</item>
+        <item>sniff</item>
+        <item>resolve</item>
+    </string-array>
+
+    <string-array name="route_sniffer_entries">
+        <item>tls</item>
+        <item>http</item>
+        <item>quic</item>
+        <item>dns</item>
+        <item>stun</item>
+        <item>bittorrent</item>
+        <item>dtls</item>
+        <item>ssh</item>
+        <item>rdp</item>
+        <item>ntp</item>
+    </string-array>
+
+    <string-array name="route_sniffer_values">
+        <item>tls</item>
+        <item>http</item>
+        <item>quic</item>
+        <item>dns</item>
+        <item>stun</item>
+        <item>bittorrent</item>
+        <item>dtls</item>
+        <item>ssh</item>
+        <item>rdp</item>
+        <item>ntp</item>
+    </string-array>
+
+    <string-array name="route_resolve_strategy_entries">
+        <item>@string/auto</item>
+        <item>prefer_ipv4</item>
+        <item>prefer_ipv6</item>
+        <item>ipv4_only</item>
+        <item>ipv6_only</item>
+    </string-array>
+
+    <string-array name="route_resolve_strategy_values">
+        <item />
+        <item>prefer_ipv4</item>
+        <item>prefer_ipv6</item>
+        <item>ipv4_only</item>
+        <item>ipv6_only</item>
+    </string-array>
+
     <string-array name="udp_mapping_entries">
         <item>@string/udp_mapping_default</item>
         <item>@string/udp_mapping_full_cone</item>
