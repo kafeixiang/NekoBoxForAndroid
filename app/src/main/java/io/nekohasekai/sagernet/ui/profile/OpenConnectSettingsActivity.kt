@@ -7,6 +7,7 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.openconnect.OpenConnectBean
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import moe.matsuri.nb4a.proxy.PreferenceBinding
@@ -74,6 +75,7 @@ class OpenConnectSettingsActivity : ProfileSettingsActivity<OpenConnectBean>() {
             authCategory?.isVisible = true
             findPreference<Preference>("clearFormEntries")?.setOnPreferenceClickListener {
                 currentBean.formEntries.clear()
+                DataStore.dirty = true
                 authCategory?.isVisible = false
                 Snackbar.make(requireView(), android.R.string.ok, Snackbar.LENGTH_SHORT).show()
                 true

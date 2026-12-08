@@ -15,6 +15,8 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.isLocalTcpPortAvailable
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean
+import io.nekohasekai.sagernet.fmt.openvpn.OpenVPNBean
+import io.nekohasekai.sagernet.fmt.openvpn.buildSingBoxEndpointOpenVPNBean
 import io.nekohasekai.sagernet.fmt.pickAvailableLocalTcpPort
 import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
@@ -480,6 +482,108 @@ class DashboardParityTest {
         assertEquals(0, DashboardDaemonClient.goroutinesCount.value)
         assertTrue(DashboardDaemonClient.proxyDelayCache.isEmpty())
         assertTrue(DashboardDaemonClient.proxySpeedHistory.value.isEmpty())
+    }
+
+    @Test
+    fun batch3_openConnectOpenVpnAuthChallenges_taildropInbox_andUserGroups() {
+        // 1. OpenConnect AuthChallenge (field 4 with form + select options)
+        val choiceOut = ByteArrayOutputStream()
+        writeString(choiceOut, 1, "corp")
+        writeString(choiceOut, 2, "Corp Group")
+        val fieldOut = ByteArrayOutputStream()
+        writeString(fieldOut, 1, "group_list")
+        writeString(fieldOut, 2, "group")
+        writeString(fieldOut, 3, "Group")
+        writeString(fieldOut, 4, "select")
+        writeString(fieldOut, 5, "corp")
+        writeBytes(fieldOut, 6, choiceOut.toByteArray())
+        val formOut = ByteArrayOutputStream()
+        writeBytes(formOut, 1, fieldOut.toByteArray())
+        val ocChallengeOut = ByteArrayOutputStream()
+        writeString(ocChallengeOut, 1, "chal-1")
+        writeString(ocChallengeOut, 2, "Welcome")
+        writeString(ocChallengeOut, 3, "Enter 2FA")
+        writeBytes(ocChallengeOut, 5, formOut.toByteArray())
+        val ocEpOut = ByteArrayOutputStream()
+        writeString(ocEpOut, 1, "g-70")
+        writeString(ocEpOut, 2, "auth_pending")
+        writeBytes(ocEpOut, 4, ocChallengeOut.toByteArray())
+        val ocUpdateOut = ByteArrayOutputStream()
+        writeBytes(ocUpdateOut, 1, ocEpOut.toByteArray())
+
+        val ocEp = DashboardDaemonClient.parseOpenConnectStatusUpdate(ocUpdateOut.toByteArray()).single()
+        assertNotNull(ocEp.authChallenge)
+        assertEquals("chal-1", ocEp.authChallenge!!.id)
+        assertEquals("Enter 2FA", ocEp.authChallenge!!.message)
+        assertEquals(1, ocEp.authChallenge!!.form!!.fields.size)
+        assertEquals("corp", ocEp.authChallenge!!.form!!.fields[0].options[0].value)
+
+        val ocSubmitFrame = DaemonProto.buildOpenConnectFormResponseSubmission("g-70", "chal-1", mapOf("group_list" to "corp"))
+        assertEquals(0.toByte(), ocSubmitFrame[0])
+
+        // 2. OpenVPN Challenge (field 4)
+        val ovpnChalOut = ByteArrayOutputStream()
+        writeString(ovpnChalOut, 1, "ovpn-1")
+        writeString(ovpnChalOut, 2, "crv1")
+        writeString(ovpnChalOut, 3, "alice")
+        writeString(ovpnChalOut, 4, "Enter OTP")
+        writeInt(ovpnChalOut, 7, 1L) // echo = true
+        val ovpnEpOut = ByteArrayOutputStream()
+        writeString(ovpnEpOut, 1, "g-71")
+        writeString(ovpnEpOut, 2, "auth_pending")
+        writeBytes(ovpnEpOut, 4, ovpnChalOut.toByteArray())
+        val ovpnUpdateOut = ByteArrayOutputStream()
+        writeBytes(ovpnUpdateOut, 1, ovpnEpOut.toByteArray())
+
+        val ovpnEp = DashboardDaemonClient.parseOpenVPNStatusUpdate(ovpnUpdateOut.toByteArray()).single()
+        assertNotNull(ovpnEp.challenge)
+        assertEquals("ovpn-1", ovpnEp.challenge!!.id)
+        assertEquals("alice", ovpnEp.challenge!!.username)
+        assertTrue(ovpnEp.challenge!!.echo)
+
+        // 3. Taildrop Inbox parsing
+        val tdFileOut = ByteArrayOutputStream()
+        writeString(tdFileOut, 1, "report.pdf")
+        writeInt(tdFileOut, 2, 4096L)
+        writeString(tdFileOut, 3, "MacBook")
+        val tdInboxOut = ByteArrayOutputStream()
+        writeString(tdInboxOut, 1, "g-65")
+        writeBytes(tdInboxOut, 2, tdFileOut.toByteArray())
+        val inbox = DaemonProto.parseTaildropInbox(tdInboxOut.toByteArray())
+        assertEquals("g-65", inbox.endpointTag)
+        assertEquals(1, inbox.files.size)
+        assertEquals("report.pdf", inbox.files[0].name)
+        assertEquals(4096L, inbox.files[0].size)
+
+        // 4. Tailscale UserGroup parsing
+        val peerOut = ByteArrayOutputStream()
+        writeString(peerOut, 1, "macbook")
+        writeString(peerOut, 2, "macbook.ts.net.")
+        val ugOut = ByteArrayOutputStream()
+        writeInt(ugOut, 1, 42L)
+        writeString(ugOut, 2, "alice@example.com")
+        writeString(ugOut, 3, "Alice")
+        writeBytes(ugOut, 5, peerOut.toByteArray())
+        val tsEpOut = ByteArrayOutputStream()
+        writeString(tsEpOut, 1, "g-65")
+        writeString(tsEpOut, 2, "Running")
+        writeBytes(tsEpOut, 8, ugOut.toByteArray())
+        val tsUpdateOut = ByteArrayOutputStream()
+        writeBytes(tsUpdateOut, 1, tsEpOut.toByteArray())
+        val tsEp = DashboardDaemonClient.parseTailscaleStatusUpdate(tsUpdateOut.toByteArray()).single()
+        assertEquals(1, tsEp.userGroups.size)
+        assertEquals("Alice", tsEp.userGroups[0].displayName)
+        assertEquals("macbook", tsEp.userGroups[0].peers[0].displayName)
+
+        // 5. OpenVPN remote-cert-tls maps to remote_certificate_tls
+        val ovpnBean = OpenVPNBean().apply {
+            initializeDefaultValues()
+            serverAddress = "vpn.example.com"
+            serverPort = 1194
+            remoteCertificateEKU = "server"
+        }
+        val builtOvpn = buildSingBoxEndpointOpenVPNBean(ovpnBean)
+        assertEquals("server", builtOvpn.tls.remote_certificate_tls)
     }
 
     @Test

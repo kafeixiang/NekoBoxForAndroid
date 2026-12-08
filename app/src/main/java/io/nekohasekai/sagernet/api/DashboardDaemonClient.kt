@@ -32,6 +32,14 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
+data class TailscaleUserGroup(
+    val userId: Long = 0L,
+    val loginName: String = "",
+    val displayName: String = "",
+    val profilePicUrl: String = "",
+    val peers: List<TailscalePeer> = emptyList(),
+)
+
 data class TailscaleEndpointStatus(
     val tag: String = "",
     val backendState: String = "",
@@ -42,6 +50,7 @@ data class TailscaleEndpointStatus(
     val self: TailscalePeer? = null,
     val exitNode: TailscalePeer? = null,
     val peers: List<TailscalePeer> = emptyList(),
+    val userGroups: List<TailscaleUserGroup> = emptyList(),
     val keyAuth: Boolean = false,
     val canShareFiles: Boolean = false,
     val unreadFileCount: Int = 0,
@@ -121,6 +130,7 @@ data class OpenConnectEndpointStatus(
     val stateText: String = "",
     val error: String = "",
     val tunnelInfo: OpenConnectTunnelInfo? = null,
+    val authChallenge: OpenConnectAuthChallenge? = null,
 )
 
 data class OpenConnectTunnelInfo(
@@ -140,6 +150,7 @@ data class OpenVPNEndpointStatus(
     val stateText: String = "",
     val error: String = "",
     val tunnelInfo: OpenVPNTunnelInfo? = null,
+    val challenge: OpenVPNChallenge? = null,
 )
 
 data class OpenVPNTunnelInfo(
@@ -1768,6 +1779,164 @@ object DashboardDaemonClient {
         }
     }.flowOn(Dispatchers.IO)
 
+    private suspend fun postGrpcWebUnary(methodPath: String, frame: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        val port = DataStore.effectiveDashboardPort()
+        if (port <= 0) return@withContext false
+        try {
+            val request = Request.Builder()
+                .url("http://127.0.0.1:$port/$methodPath")
+                .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+                .header("Content-Type", "application/grpc-web")
+                .header("X-Grpc-Web", "1")
+                .build()
+            shortHttpClient.newCall(request).execute().use { it.isSuccessful }
+        } catch (e: Exception) {
+            Logs.e("gRPC-Web unary call $methodPath failed", e)
+            false
+        }
+    }
+
+    suspend fun submitOpenConnectFormResponse(
+        tag: String,
+        challengeId: String,
+        values: Map<String, String>,
+    ): Boolean = postGrpcWebUnary(
+        "daemon.StartedService/SubmitOpenConnectAuthResponse",
+        DaemonProto.buildOpenConnectFormResponseSubmission(tag, challengeId, values),
+    )
+
+    suspend fun submitOpenConnectBrowserResponse(
+        tag: String,
+        challengeId: String,
+        finalUrl: String,
+        cookies: List<Pair<String, String>>,
+    ): Boolean = postGrpcWebUnary(
+        "daemon.StartedService/SubmitOpenConnectAuthResponse",
+        DaemonProto.buildOpenConnectBrowserResponseSubmission(tag, challengeId, finalUrl, cookies),
+    )
+
+    suspend fun cancelOpenConnectAuthChallenge(tag: String, challengeId: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/CancelOpenConnectAuthChallenge",
+            DaemonProto.buildOpenConnectAuthChallengeCancel(tag, challengeId),
+        )
+
+    suspend fun submitOpenVPNChallengeResponse(
+        tag: String,
+        challengeId: String,
+        username: String = "",
+        password: String = "",
+        secret: String = "",
+    ): Boolean = postGrpcWebUnary(
+        "daemon.StartedService/SubmitOpenVPNChallengeResponse",
+        DaemonProto.buildOpenVPNChallengeSubmission(tag, challengeId, username, password, secret),
+    )
+
+    suspend fun cancelOpenVPNChallenge(tag: String, challengeId: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/CancelOpenVPNChallenge",
+            DaemonProto.buildOpenVPNChallengeCancel(tag, challengeId),
+        )
+
+    fun subscribeTaildropInbox(endpointTag: String): Flow<TaildropInboxPayload> = flow {
+        val port = DataStore.effectiveDashboardPort()
+        if (port <= 0) return@flow
+        val frame = DaemonProto.buildTaildropEndpointRequest(endpointTag)
+        val request = Request.Builder()
+            .url("http://127.0.0.1:$port/daemon.StartedService/SubscribeTaildropInbox")
+            .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+            .header("Content-Type", "application/grpc-web")
+            .header("X-Grpc-Web", "1")
+            .build()
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@use
+                val stream = response.body?.byteStream() ?: return@use
+                val dis = DataInputStream(stream)
+                while (currentCoroutineContext().isActive) {
+                    val flag = dis.read()
+                    if (flag == -1) break
+                    val length = dis.readInt()
+                    if (length < 0 || length > 10 * 1024 * 1024) break
+                    val buffer = ByteArray(length)
+                    dis.readFully(buffer)
+                    if (flag == 0) {
+                        emit(DaemonProto.parseTaildropInbox(buffer))
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            call.cancel()
+            throw e
+        } finally {
+            call.cancel()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    suspend fun markTaildropInboxRead(endpointTag: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/MarkTaildropInboxRead",
+            DaemonProto.buildTaildropEndpointRequest(endpointTag),
+        )
+
+    suspend fun deleteTaildropFile(endpointTag: String, fileName: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/DeleteTaildropFile",
+            DaemonProto.buildTaildropFileRequest(endpointTag, fileName),
+        )
+
+    suspend fun cancelTaildropReceiving(endpointTag: String, senderID: String, fileName: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/CancelTaildropReceiving",
+            DaemonProto.buildCancelTaildropReceivingRequest(endpointTag, senderID, fileName),
+        )
+
+    suspend fun downloadTaildropFile(
+        endpointTag: String,
+        fileName: String,
+        output: java.io.OutputStream,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val port = DataStore.effectiveDashboardPort()
+        if (port <= 0) return@withContext false
+        val frame = DaemonProto.buildTaildropFileRequest(endpointTag, fileName)
+        val request = Request.Builder()
+            .url("http://127.0.0.1:$port/daemon.StartedService/DownloadTaildropFile")
+            .post(frame.toRequestBody("application/grpc-web".toMediaType()))
+            .header("Content-Type", "application/grpc-web")
+            .header("X-Grpc-Web", "1")
+            .build()
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@withContext false
+                val stream = response.body?.byteStream() ?: return@withContext false
+                val dis = DataInputStream(stream)
+                while (currentCoroutineContext().isActive) {
+                    val flag = dis.read()
+                    if (flag == -1) break
+                    val length = dis.readInt()
+                    if (length < 0 || length > 32 * 1024 * 1024) break
+                    val buffer = ByteArray(length)
+                    dis.readFully(buffer)
+                    if (flag == 0) {
+                        val chunk = DaemonProto.parseDownloadTaildropFileChunk(buffer)
+                        if (chunk.data.isNotEmpty()) {
+                            output.write(chunk.data)
+                        }
+                    }
+                }
+                output.flush()
+                true
+            }
+        } catch (e: Exception) {
+            Logs.e("Failed to download Taildrop file $fileName", e)
+            false
+        } finally {
+            call.cancel()
+        }
+    }
+
     fun parseTailscaleStatusUpdate(bytes: ByteArray): List<TailscaleEndpointStatus> {
         val reader = ProtoWireReader(bytes)
         val endpoints = mutableListOf<TailscaleEndpointStatus>()
@@ -1793,6 +1962,7 @@ object DashboardDaemonClient {
         var selfPeer: TailscalePeer? = null
         var exitNode: TailscalePeer? = null
         val peers = mutableListOf<TailscalePeer>()
+        val userGroups = mutableListOf<TailscaleUserGroup>()
         var keyAuth = false
         var canShareFiles = false
         var unreadFileCount = 0
@@ -1812,13 +1982,36 @@ object DashboardDaemonClient {
                 8 -> if (wire == 2) {
                     val groupBytes = reader.readBytes()
                     val groupReader = ProtoWireReader(groupBytes)
+                    var userId = 0L
+                    var loginName = ""
+                    var displayName = ""
+                    var profilePicUrl = ""
+                    val groupPeers = mutableListOf<TailscalePeer>()
                     while (groupReader.hasMore()) {
                         val (gTag, gWire) = groupReader.readTag() ?: break
-                        if (gTag == 5 && gWire == 2) {
-                            peers.add(parsePeer(groupReader.readBytes()))
-                        } else {
-                            groupReader.skip(gWire)
+                        when (gTag) {
+                            1 -> if (gWire == 0) userId = groupReader.readVarint() else groupReader.skip(gWire)
+                            2 -> if (gWire == 2) loginName = groupReader.readString() else groupReader.skip(gWire)
+                            3 -> if (gWire == 2) displayName = groupReader.readString() else groupReader.skip(gWire)
+                            4 -> if (gWire == 2) profilePicUrl = groupReader.readString() else groupReader.skip(gWire)
+                            5 -> if (gWire == 2) {
+                                val peer = parsePeer(groupReader.readBytes())
+                                groupPeers.add(peer)
+                                peers.add(peer)
+                            } else groupReader.skip(gWire)
+                            else -> groupReader.skip(gWire)
                         }
+                    }
+                    if (groupPeers.isNotEmpty()) {
+                        userGroups.add(
+                            TailscaleUserGroup(
+                                userId = userId,
+                                loginName = loginName,
+                                displayName = displayName,
+                                profilePicUrl = profilePicUrl,
+                                peers = groupPeers,
+                            ),
+                        )
                     }
                 } else reader.skip(wire)
                 9 -> if (wire == 2) exitNode = parsePeer(reader.readBytes()) else reader.skip(wire)
@@ -1840,6 +2033,7 @@ object DashboardDaemonClient {
             self = selfPeer,
             exitNode = exitNode,
             peers = peers,
+            userGroups = userGroups,
             keyAuth = keyAuth,
             canShareFiles = canShareFiles,
             unreadFileCount = unreadFileCount,
@@ -1932,6 +2126,7 @@ object DashboardDaemonClient {
         var endpointTag = ""
         var state = ""
         var stateText = ""
+        var authChallenge: OpenConnectAuthChallenge? = null
         var error = ""
         var tunnelInfo: OpenConnectTunnelInfo? = null
 
@@ -1941,12 +2136,13 @@ object DashboardDaemonClient {
                 1 -> if (wire == 2) endpointTag = reader.readString() else reader.skip(wire)
                 2 -> if (wire == 2) state = reader.readString() else reader.skip(wire)
                 3 -> if (wire == 2) stateText = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) authChallenge = DaemonProto.parseOpenConnectAuthChallenge(reader.readBytes()) else reader.skip(wire)
                 5 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
                 6 -> if (wire == 2) tunnelInfo = parseOpenConnectTunnelInfo(reader.readBytes()) else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
-        return OpenConnectEndpointStatus(endpointTag, state, stateText, error, tunnelInfo)
+        return OpenConnectEndpointStatus(endpointTag, state, stateText, error, tunnelInfo, authChallenge)
     }
 
     private fun parseOpenConnectTunnelInfo(bytes: ByteArray): OpenConnectTunnelInfo {
@@ -1996,6 +2192,7 @@ object DashboardDaemonClient {
         var endpointTag = ""
         var state = ""
         var stateText = ""
+        var challenge: OpenVPNChallenge? = null
         var error = ""
         var tunnelInfo: OpenVPNTunnelInfo? = null
 
@@ -2005,12 +2202,13 @@ object DashboardDaemonClient {
                 1 -> if (wire == 2) endpointTag = reader.readString() else reader.skip(wire)
                 2 -> if (wire == 2) state = reader.readString() else reader.skip(wire)
                 3 -> if (wire == 2) stateText = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) challenge = DaemonProto.parseOpenVPNChallenge(reader.readBytes()) else reader.skip(wire)
                 5 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
                 6 -> if (wire == 2) tunnelInfo = parseOpenVPNTunnelInfo(reader.readBytes()) else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
-        return OpenVPNEndpointStatus(endpointTag, state, stateText, error, tunnelInfo)
+        return OpenVPNEndpointStatus(endpointTag, state, stateText, error, tunnelInfo, challenge)
     }
 
     private fun parseOpenVPNTunnelInfo(bytes: ByteArray): OpenVPNTunnelInfo {
