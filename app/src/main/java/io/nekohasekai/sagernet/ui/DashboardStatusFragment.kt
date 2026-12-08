@@ -686,17 +686,53 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                 epLayout.addView(tvErr)
             }
 
-            // Tunnel Info
-            ep.tunnelInfo?.let { info ->
-                if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
-                if (info.transport.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.transport), info.transport))
-                if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
-                if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
-                if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
-                if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
-                if (info.connectedSince > 0) {
-                    val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
-                    epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
+            // Auth challenge action row (1:1 HUSI OpenConnect interactive auth)
+            ep.authChallenge?.let { challenge ->
+                val btnRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dpToPx(8) }
+                }
+                btnRow.addView(MaterialButton(context).apply {
+                    text = "完成认证"
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dpToPx(8)
+                    }
+                    setOnClickListener {
+                        VpnAuthDialogs.showOpenConnectAuthDialog(
+                            context = context,
+                            scope = viewLifecycleOwner.lifecycleScope,
+                            endpointTag = ep.tag,
+                            challenge = challenge,
+                        )
+                    }
+                })
+                btnRow.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = getString(android.R.string.cancel)
+                    setOnClickListener {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            DashboardDaemonClient.cancelOpenConnectAuthChallenge(ep.tag, challenge.id)
+                        }
+                    }
+                })
+                epLayout.addView(btnRow)
+            }
+
+            // Tunnel Info (HUSI parity: only show when state == connected)
+            if (ep.state.equals("connected", ignoreCase = true)) {
+                ep.tunnelInfo?.let { info ->
+                    if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
+                    if (info.transport.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.transport), info.transport))
+                    if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
+                    if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
+                    if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
+                    if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
+                    if (info.connectedSince > 0) {
+                        val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
+                        epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
+                    }
                 }
             }
 
@@ -763,17 +799,54 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                 epLayout.addView(tvErr)
             }
 
-            ep.tunnelInfo?.let { info ->
-                if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
-                if (info.network.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.network), info.network))
-                if (info.cipher.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.cipher), info.cipher))
-                if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
-                if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
-                if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
-                if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
-                if (info.connectedSince > 0) {
-                    val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
-                    epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
+            // Auth challenge action row (1:1 HUSI OpenVPN interactive challenge)
+            ep.challenge?.let { challenge ->
+                val btnRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dpToPx(8) }
+                }
+                btnRow.addView(MaterialButton(context).apply {
+                    text = "完成认证"
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dpToPx(8)
+                    }
+                    setOnClickListener {
+                        VpnAuthDialogs.showOpenVPNAuthDialog(
+                            context = context,
+                            fragmentManager = parentFragmentManager,
+                            scope = viewLifecycleOwner.lifecycleScope,
+                            endpointTag = ep.tag,
+                            challenge = challenge,
+                        )
+                    }
+                })
+                btnRow.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = getString(android.R.string.cancel)
+                    setOnClickListener {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            DashboardDaemonClient.cancelOpenVPNChallenge(ep.tag, challenge.id)
+                        }
+                    }
+                })
+                epLayout.addView(btnRow)
+            }
+
+            if (ep.state.equals("connected", ignoreCase = true)) {
+                ep.tunnelInfo?.let { info ->
+                    if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
+                    if (info.network.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.network), info.network))
+                    if (info.cipher.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.cipher), info.cipher))
+                    if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
+                    if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
+                    if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
+                    if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
+                    if (info.connectedSince > 0) {
+                        val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
+                        epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
+                    }
                 }
             }
 

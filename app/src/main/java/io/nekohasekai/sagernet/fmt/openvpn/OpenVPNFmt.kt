@@ -245,7 +245,14 @@ fun buildSingBoxEndpointOpenVPNBean(bean: OpenVPNBean): SingBoxOptions.Endpoint_
                 .blankAsNull()
                 ?.listByLineOrComma()
                 ?.toMutableList()
-            remote_certificate_eku = bean.remoteCertificateEKU.blankAsNull()
+            val ekuOrTls = bean.remoteCertificateEKU.blankAsNull()
+            if (ekuOrTls != null) {
+                if (ekuOrTls == "server" || ekuOrTls == "client" || ekuOrTls == "none") {
+                    remote_certificate_tls = ekuOrTls
+                } else {
+                    remote_certificate_eku = ekuOrTls
+                }
+            }
             if (!bean.controlWrapType.isNullOrBlank() || !bean.controlWrapKey.isNullOrBlank()) {
                 control_wrap = SingBoxOptions.OpenVPNControlWrapOptions().apply {
                     type = bean.controlWrapType.blankAsNull()

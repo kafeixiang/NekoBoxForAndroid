@@ -4286,6 +4286,7 @@ public class SingBoxOptions {
         public List<String> peer_fingerprint;
         public List<String> remote_certificate_ku;
         public String remote_certificate_eku;
+        public String remote_certificate_tls;
         public OpenVPNControlWrapOptions control_wrap;
     }
 

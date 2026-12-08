@@ -63,7 +63,9 @@ fun buildSingBoxEndpointTailscaleBean(
     return SingBoxOptions.Endpoint_TailscaleOptions().apply {
         type = "tailscale"
         state_directory = bean.stateDirectory.blankAsNull()
-            ?: runCatching { File(SagerNet.application.filesDir, "tailscale").apply { mkdirs() }.absolutePath }.getOrNull()
+            ?: runCatching {
+                File(SagerNet.application.noBackupFilesDir, "tailscale").apply { mkdirs() }.absolutePath
+            }.getOrNull()
         auth_key = bean.authKey.blankAsNull()
         control_url = bean.controlURL.blankAsNull()
         ephemeral = bean.ephemeral?.takeIf { it }

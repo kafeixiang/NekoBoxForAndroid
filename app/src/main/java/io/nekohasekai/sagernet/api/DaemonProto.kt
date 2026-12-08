@@ -50,6 +50,81 @@ data class DaemonGroupPayload(
     val items: List<DaemonGroupItemPayload> = emptyList(),
 )
 
+data class TaildropFile(
+    val name: String = "",
+    val size: Long = 0L,
+    val senderName: String = "",
+    val modifiedAt: Long = 0L,
+)
+
+data class TaildropReceivingFile(
+    val name: String = "",
+    val size: Long = 0L,
+    val receivedBytes: Long = 0L,
+    val senderID: String = "",
+    val senderName: String = "",
+)
+
+data class TaildropInboxPayload(
+    val endpointTag: String = "",
+    val files: List<TaildropFile> = emptyList(),
+    val receiving: List<TaildropReceivingFile> = emptyList(),
+)
+
+data class TaildropDownloadChunkPayload(
+    val size: Long = 0L,
+    val data: ByteArray = ByteArray(0),
+)
+
+data class OpenConnectAuthFormChoice(
+    val value: String = "",
+    val label: String = "",
+)
+
+data class OpenConnectAuthFormField(
+    val submissionKey: String = "",
+    val name: String = "",
+    val label: String = "",
+    val kind: String = "",
+    val value: String = "",
+    val options: List<OpenConnectAuthFormChoice> = emptyList(),
+)
+
+data class OpenConnectAuthForm(
+    val fields: List<OpenConnectAuthFormField> = emptyList(),
+)
+
+data class OpenConnectBrowserRequest(
+    val url: String = "",
+    val finalURL: String = "",
+    val cookieNames: List<String> = emptyList(),
+    val headerNames: List<String> = emptyList(),
+    val callbackURLPrefixes: List<String> = emptyList(),
+    val earlyCookieNames: List<String> = emptyList(),
+    val cacheID: String = "",
+)
+
+data class OpenConnectAuthChallenge(
+    val id: String = "",
+    val banner: String = "",
+    val message: String = "",
+    val error: String = "",
+    val form: OpenConnectAuthForm? = null,
+    val browser: OpenConnectBrowserRequest? = null,
+)
+
+data class OpenVPNChallenge(
+    val id: String = "",
+    val kind: String = "",
+    val username: String = "",
+    val message: String = "",
+    val url: String = "",
+    val secretMessage: String = "",
+    val echo: Boolean = false,
+    val previousError: String = "",
+    val deadline: Long = 0L,
+)
+
 data class DaemonProcessInfo(
     val processId: Int = 0,
     val userId: Int = -1,
@@ -372,6 +447,317 @@ object DaemonProto {
             }
         }
         return list
+    }
+
+    private fun writeStringField(out: ByteArrayOutputStream, fieldNumber: Int, value: String) {
+        if (value.isEmpty()) return
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        writeVarint(out, ((fieldNumber shl 3) or 2).toLong())
+        writeVarint(out, bytes.size.toLong())
+        out.write(bytes)
+    }
+
+    private fun writeBytesField(out: ByteArrayOutputStream, fieldNumber: Int, payload: ByteArray) {
+        writeVarint(out, ((fieldNumber shl 3) or 2).toLong())
+        writeVarint(out, payload.size.toLong())
+        out.write(payload)
+    }
+
+    /** SubscribeTaildropInboxRequest / MarkTaildropInboxReadRequest { string endpointTag = 1; } */
+    fun buildTaildropEndpointRequest(endpointTag: String): ByteArray =
+        buildStringFieldRequest(1, endpointTag)
+
+    /** DownloadTaildropFileRequest / DeleteTaildropFileRequest { string endpointTag = 1; string name = 2; } */
+    fun buildTaildropFileRequest(endpointTag: String, name: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, name)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** CancelTaildropReceivingRequest { string endpointTag = 1; string senderID = 2; string name = 3; } */
+    fun buildCancelTaildropReceivingRequest(endpointTag: String, senderID: String, name: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, senderID)
+        writeStringField(out, 3, name)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    fun parseTaildropInbox(bytes: ByteArray): TaildropInboxPayload {
+        val reader = ProtoWireReader(bytes)
+        var endpointTag = ""
+        val files = mutableListOf<TaildropFile>()
+        val receiving = mutableListOf<TaildropReceivingFile>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) endpointTag = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) files.add(parseTaildropFile(reader.readBytes())) else reader.skip(wire)
+                3 -> if (wire == 2) receiving.add(parseTaildropReceivingFile(reader.readBytes())) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TaildropInboxPayload(endpointTag, files, receiving)
+    }
+
+    private fun parseTaildropFile(bytes: ByteArray): TaildropFile {
+        val reader = ProtoWireReader(bytes)
+        var name = ""
+        var size = 0L
+        var senderName = ""
+        var modifiedAt = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) name = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 0) size = reader.readVarint() else reader.skip(wire)
+                3 -> if (wire == 2) senderName = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 0) modifiedAt = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TaildropFile(name, size, senderName, modifiedAt)
+    }
+
+    private fun parseTaildropReceivingFile(bytes: ByteArray): TaildropReceivingFile {
+        val reader = ProtoWireReader(bytes)
+        var name = ""
+        var size = 0L
+        var receivedBytes = 0L
+        var senderID = ""
+        var senderName = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) name = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 0) size = reader.readVarint() else reader.skip(wire)
+                3 -> if (wire == 0) receivedBytes = reader.readVarint() else reader.skip(wire)
+                4 -> if (wire == 2) senderID = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) senderName = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TaildropReceivingFile(name, size, receivedBytes, senderID, senderName)
+    }
+
+    fun parseDownloadTaildropFileChunk(bytes: ByteArray): TaildropDownloadChunkPayload {
+        val reader = ProtoWireReader(bytes)
+        var size = 0L
+        var data = ByteArray(0)
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) size = reader.readVarint() else reader.skip(wire)
+                2 -> if (wire == 2) data = reader.readBytes() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TaildropDownloadChunkPayload(size, data)
+    }
+
+    fun parseOpenConnectAuthChallenge(bytes: ByteArray): OpenConnectAuthChallenge {
+        val reader = ProtoWireReader(bytes)
+        var id = ""
+        var banner = ""
+        var message = ""
+        var error = ""
+        var form: OpenConnectAuthForm? = null
+        var browser: OpenConnectBrowserRequest? = null
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) banner = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) message = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) form = parseOpenConnectAuthForm(reader.readBytes()) else reader.skip(wire)
+                6 -> if (wire == 2) browser = parseOpenConnectBrowserRequest(reader.readBytes()) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return OpenConnectAuthChallenge(id, banner, message, error, form, browser)
+    }
+
+    private fun parseOpenConnectAuthForm(bytes: ByteArray): OpenConnectAuthForm {
+        val reader = ProtoWireReader(bytes)
+        val fields = mutableListOf<OpenConnectAuthFormField>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 1 && wire == 2) {
+                fields.add(parseOpenConnectAuthFormField(reader.readBytes()))
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return OpenConnectAuthForm(fields)
+    }
+
+    private fun parseOpenConnectAuthFormField(bytes: ByteArray): OpenConnectAuthFormField {
+        val reader = ProtoWireReader(bytes)
+        var submissionKey = ""
+        var name = ""
+        var label = ""
+        var kind = ""
+        var value = ""
+        val options = mutableListOf<OpenConnectAuthFormChoice>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) submissionKey = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) name = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) label = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) kind = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) value = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) options.add(parseOpenConnectAuthFormChoice(reader.readBytes())) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return OpenConnectAuthFormField(submissionKey, name, label, kind, value, options)
+    }
+
+    private fun parseOpenConnectAuthFormChoice(bytes: ByteArray): OpenConnectAuthFormChoice {
+        val reader = ProtoWireReader(bytes)
+        var value = ""
+        var label = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) value = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) label = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return OpenConnectAuthFormChoice(value, label)
+    }
+
+    private fun parseOpenConnectBrowserRequest(bytes: ByteArray): OpenConnectBrowserRequest {
+        val reader = ProtoWireReader(bytes)
+        var url = ""
+        var finalURL = ""
+        val cookieNames = mutableListOf<String>()
+        val headerNames = mutableListOf<String>()
+        val callbackURLPrefixes = mutableListOf<String>()
+        val earlyCookieNames = mutableListOf<String>()
+        var cacheID = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) url = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) finalURL = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) cookieNames.add(reader.readString()) else reader.skip(wire)
+                4 -> if (wire == 2) headerNames.add(reader.readString()) else reader.skip(wire)
+                5 -> if (wire == 2) callbackURLPrefixes.add(reader.readString()) else reader.skip(wire)
+                6 -> if (wire == 2) earlyCookieNames.add(reader.readString()) else reader.skip(wire)
+                7 -> if (wire == 2) cacheID = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return OpenConnectBrowserRequest(url, finalURL, cookieNames, headerNames, callbackURLPrefixes, earlyCookieNames, cacheID)
+    }
+
+    /** OpenConnectAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; OpenConnectAuthFormResponse form = 3; } */
+    fun buildOpenConnectFormResponseSubmission(
+        endpointTag: String,
+        challengeID: String,
+        values: Map<String, String>,
+    ): ByteArray {
+        val formOut = ByteArrayOutputStream()
+        for ((k, v) in values) {
+            val entryOut = ByteArrayOutputStream()
+            writeStringField(entryOut, 1, k)
+            writeStringField(entryOut, 2, v)
+            writeBytesField(formOut, 1, entryOut.toByteArray())
+        }
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeBytesField(out, 3, formOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** OpenConnectAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; OpenConnectBrowserResult browser = 4; } */
+    fun buildOpenConnectBrowserResponseSubmission(
+        endpointTag: String,
+        challengeID: String,
+        finalURL: String,
+        cookies: List<Pair<String, String>>,
+    ): ByteArray {
+        val browserOut = ByteArrayOutputStream()
+        writeStringField(browserOut, 1, finalURL)
+        for ((name, value) in cookies) {
+            val cOut = ByteArrayOutputStream()
+            writeStringField(cOut, 1, name)
+            writeStringField(cOut, 2, value)
+            writeBytesField(browserOut, 2, cOut.toByteArray())
+        }
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeBytesField(out, 4, browserOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** OpenConnectAuthChallengeCancel { string endpointTag = 1; string challengeID = 2; } */
+    fun buildOpenConnectAuthChallengeCancel(endpointTag: String, challengeID: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    fun parseOpenVPNChallenge(bytes: ByteArray): OpenVPNChallenge {
+        val reader = ProtoWireReader(bytes)
+        var id = ""
+        var kind = ""
+        var username = ""
+        var message = ""
+        var url = ""
+        var secretMessage = ""
+        var echo = false
+        var previousError = ""
+        var deadline = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) kind = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) username = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) message = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) url = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) secretMessage = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 0) echo = reader.readVarint() != 0L else reader.skip(wire)
+                8 -> if (wire == 2) previousError = reader.readString() else reader.skip(wire)
+                9 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return OpenVPNChallenge(id, kind, username, message, url, secretMessage, echo, previousError, deadline)
+    }
+
+    /** OpenVPNChallengeSubmission { string endpointTag = 1; string challengeID = 2; string username = 3; string password = 4; string secret = 5; } */
+    fun buildOpenVPNChallengeSubmission(
+        endpointTag: String,
+        challengeID: String,
+        username: String = "",
+        password: String = "",
+        secret: String = "",
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeStringField(out, 3, username)
+        writeStringField(out, 4, password)
+        writeStringField(out, 5, secret)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** OpenVPNChallengeCancel { string endpointTag = 1; string challengeID = 2; } */
+    fun buildOpenVPNChallengeCancel(endpointTag: String, challengeID: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        return wrapGrpcWebFrame(out.toByteArray())
     }
 
     /** SetTailscaleExitNodeRequest { string endpointTag = 1; string stableID = 2; } */

@@ -150,7 +150,7 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
             binding.rowExitNode.setOnClickListener(null)
         }
 
-        // Taildrop
+        // Taildrop (clickable -> opens TaildropInboxBottomSheet)
         val fileCount = ep.waitingFileCount + ep.receivingFileCount
         val countText = if (ep.unreadFileCount > 0) {
             "$fileCount 个文件 · ${ep.unreadFileCount} 条未读"
@@ -158,6 +158,10 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
             "$fileCount 个文件"
         }
         binding.tvTaildropValue.text = countText
+        binding.rowTaildrop.setOnClickListener {
+            TaildropInboxBottomSheet.newInstance(ep.tag)
+                .show(parentFragmentManager, "taildrop_inbox")
+        }
 
         // Auth area
         if (ep.authUrl.isNotEmpty()) {
@@ -198,46 +202,115 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         }
         binding.btnLogoutTailscale.visibility = View.GONE
 
-        // Peers
+        // Peers (grouped by TailscaleUserGroup like HUSI)
         if (ep.peers.isNotEmpty()) {
             binding.layoutPeersSection.visibility = View.VISIBLE
             binding.tvPeersHeader.text = "${getString(R.string.tailscale_peers)} (${ep.peers.size})"
-            peerAdapter.submitList(ep.peers)
+            val items = mutableListOf<TailscalePeerListItem>()
+            if (ep.userGroups.isNotEmpty()) {
+                for (group in ep.userGroups) {
+                    val header = group.displayName.ifEmpty { group.loginName }
+                    if (header.isNotEmpty()) {
+                        items.add(TailscalePeerListItem.Header(header))
+                    }
+                    group.peers.forEach { items.add(TailscalePeerListItem.Peer(it)) }
+                }
+            } else {
+                ep.peers.forEach { items.add(TailscalePeerListItem.Peer(it)) }
+            }
+            peerAdapter.submitList(items)
         } else {
             binding.layoutPeersSection.visibility = View.GONE
         }
     }
 
     private fun showExitNodeDialog(ep: TailscaleEndpointStatus) {
+        val context = requireContext()
         val candidates = ep.exitNodes
-        val items = mutableListOf(getString(R.string.tailscale_exit_node_none))
-        items.addAll(candidates.map { it.displayName.ifEmpty { it.name } })
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val root = android.widget.LinearLayout(context).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val searchBox = android.widget.EditText(context).apply {
+            hint = getString(android.R.string.search_go)
+            isSingleLine = true
+        }
+        root.addView(searchBox)
 
-        val currentExit = ep.exitNode?.displayName?.ifEmpty { ep.exitNode.name }
-        val checkedItem = if (currentExit != null) {
-            val idx = items.indexOf(currentExit)
-            if (idx >= 0) idx else 0
-        } else {
-            0
+        val listView = android.widget.ListView(context).apply {
+            choiceMode = android.widget.ListView.CHOICE_MODE_SINGLE
+        }
+        root.addView(listView)
+
+        val currentExitStableId = ep.exitNode?.stableID.orEmpty()
+        val currentExitName = ep.exitNode?.displayName?.ifEmpty { ep.exitNode.name }.orEmpty()
+
+        data class ExitChoice(val label: String, val targetValue: String, val isSelected: Boolean)
+
+        var currentChoices: List<ExitChoice> = emptyList()
+        fun rebuildList(query: String) {
+            val q = query.trim().lowercase()
+            val list = mutableListOf<ExitChoice>()
+            list.add(
+                ExitChoice(
+                    label = getString(R.string.tailscale_exit_node_none),
+                    targetValue = "",
+                    isSelected = ep.exitNode == null,
+                ),
+            )
+            for (peer in candidates) {
+                val name = peer.displayName.ifEmpty { peer.name }
+                val ips = peer.tailscaleIps.joinToString(", ")
+                if (q.isNotEmpty()) {
+                    val matched = name.lowercase().contains(q) ||
+                        peer.name.lowercase().contains(q) ||
+                        peer.magicDnsName.lowercase().contains(q) ||
+                        ips.lowercase().contains(q)
+                    if (!matched) continue
+                }
+                val dot = if (peer.online) "● " else "○ "
+                val label = if (ips.isNotEmpty()) "$dot$name ($ips)" else "$dot$name"
+                val selected = (currentExitStableId.isNotEmpty() && peer.stableID == currentExitStableId) ||
+                    (currentExitName.isNotEmpty() && name == currentExitName)
+                list.add(ExitChoice(label, peer.stableID.ifEmpty { name }, selected))
+            }
+            currentChoices = list
+            listView.adapter = android.widget.ArrayAdapter(
+                context,
+                android.R.layout.simple_list_item_single_choice,
+                list.map { it.label },
+            )
+            val checkedIdx = list.indexOfFirst { it.isSelected }.coerceAtLeast(0)
+            listView.setItemChecked(checkedIdx, true)
         }
 
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.tailscale_exit_node_label)
-            .setSingleChoiceItems(items.toTypedArray(), checkedItem) { dialog, which ->
-                val selected = if (which == 0) "" else {
-                    val peer = candidates.getOrNull(which - 1)
-                    peer?.stableID?.ifEmpty { peer.displayName } ?: items[which]
-                }
-                viewLifecycleOwner.lifecycleScope.launch {
-                    DashboardDaemonClient.setTailscaleExitNode(ep.tag, selected)
-                    if (_binding != null) {
-                        Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
-                    }
-                }
-                dialog.dismiss()
+        rebuildList("")
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                rebuildList(s?.toString().orEmpty())
             }
+        })
+
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tailscale_exit_node_label)
+            .setView(root)
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val choice = currentChoices.getOrNull(position) ?: return@setOnItemClickListener
+            viewLifecycleOwner.lifecycleScope.launch {
+                DashboardDaemonClient.setTailscaleExitNode(ep.tag, choice.targetValue)
+                if (_binding != null) {
+                    Snackbar.make(binding.root, R.string.tailscale_set_exit_node_success, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     override fun onDestroyView() {
