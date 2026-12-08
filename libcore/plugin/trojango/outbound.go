@@ -59,15 +59,13 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		key:        trojan.Key(options.Password),
 	}
 
-	// Always ensure TLS is enabled for Trojan-Go unless explicitly overridden
-	tlsOptions := options.TLS
-	if tlsOptions == nil {
-		tlsOptions = &option.OutboundTLSOptions{
-			Enabled:    true,
-			ServerName: options.Server,
-		}
-	} else if !tlsOptions.Enabled && tlsOptions.ServerName == "" {
-		tlsOptions.Enabled = true
+	// Always ensure TLS is enabled for Trojan-Go (matches HUSI)
+	var tlsOptions option.OutboundTLSOptions
+	if options.TLS != nil {
+		tlsOptions = *options.TLS
+	}
+	tlsOptions.Enabled = true
+	if tlsOptions.ServerName == "" {
 		tlsOptions.ServerName = options.Server
 	}
 
@@ -75,7 +73,7 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		Context:       ctx,
 		Logger:        logger,
 		ServerAddress: options.Server,
-		Options:       common.PtrValueOrDefault(tlsOptions),
+		Options:       tlsOptions,
 	})
 	if err != nil {
 		return nil, err

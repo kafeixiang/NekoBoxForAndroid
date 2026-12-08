@@ -4,6 +4,8 @@ import io.nekohasekai.sagernet.ProtocolProvider
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.fmt.LOCALHOST
 import io.nekohasekai.sagernet.ktx.*
+import io.nekohasekai.sagernet.fmt.v2ray.isCertSha256PinString
+import io.nekohasekai.sagernet.fmt.v2ray.normalizeCertSha256Pins
 import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.plugin.Plugins
 import moe.matsuri.nb4a.utils.listByLineOrComma
@@ -472,16 +474,14 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 }
                 if (!bean.caText.isNullOrBlank()) {
                     val cert = bean.caText.trim()
-                    if (cert.startsWith("sha256:", ignoreCase = true) || cert.startsWith("sha256/", ignoreCase = true)) {
-                        certificate_sha256 = listOf(cert.substring(7).trim())
-                    } else if (cert.length == 64 && cert.all { it in "0123456789abcdefABCDEF" }) {
-                        certificate_sha256 = listOf(cert)
+                    if (isCertSha256PinString(cert)) {
+                        certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
                     } else {
                         certificate = bean.caText
                     }
                 }
                 if (!bean.pinSHA256.isNullOrBlank()) {
-                    certificate_sha256 = bean.pinSHA256.listByLineOrComma()
+                    certificate_sha256 = normalizeCertSha256Pins(bean.pinSHA256).takeIf { it.isNotEmpty() }
                 }
                 insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
                 enabled = true
@@ -523,10 +523,12 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                     server_port = port
                 } else {
                     server_ports = hopPortsToSingboxList(bean.serverPorts)
-                }
-                hop_interval = "${bean.hopInterval}s"
-                if (bean.hopIntervalMax != null && bean.hopIntervalMax > 0) {
-                    hop_interval_max = "${bean.hopIntervalMax}s"
+                    if (bean.hopInterval != null && bean.hopInterval > 0) {
+                        hop_interval = "${bean.hopInterval}s"
+                    }
+                    if (bean.hopIntervalMax != null && bean.hopIntervalMax > 0) {
+                        hop_interval_max = "${bean.hopIntervalMax}s"
+                    }
                 }
             }
             up_mbps = bean.uploadMbps
@@ -576,16 +578,14 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 alpn = listOf("h3")
                 if (!bean.caText.isNullOrBlank()) {
                     val cert = bean.caText.trim()
-                    if (cert.startsWith("sha256:", ignoreCase = true) || cert.startsWith("sha256/", ignoreCase = true)) {
-                        certificate_sha256 = listOf(cert.substring(7).trim())
-                    } else if (cert.length == 64 && cert.all { it in "0123456789abcdefABCDEF" }) {
-                        certificate_sha256 = listOf(cert)
+                    if (isCertSha256PinString(cert)) {
+                        certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
                     } else {
                         certificate = bean.caText
                     }
                 }
                 if (!bean.pinSHA256.isNullOrBlank()) {
-                    certificate_sha256 = bean.pinSHA256.listByLineOrComma()
+                    certificate_sha256 = normalizeCertSha256Pins(bean.pinSHA256).takeIf { it.isNotEmpty() }
                 }
                 insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
                 enabled = true
@@ -599,6 +599,11 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
 fun hopPortsToSingboxList(s: String): List<String> {
     return s.split(",").mapNotNull {
         val p = it.trim().replace("-", ":")
-        if (p.isNotEmpty()) p else null
+        when {
+            p.isEmpty() -> null
+            p.contains(":") -> p
+            p.toIntOrNull() != null -> "$p:$p"
+            else -> p
+        }
     }
 }

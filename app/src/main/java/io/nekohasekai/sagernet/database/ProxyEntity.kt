@@ -522,7 +522,8 @@ data class ProxyEntity(
         return when (requireBean()) {
             is SSHBean -> false
             is WireGuardBean -> false
-            is ShadowTLSBean -> false
+            is ShadowTLSBean -> true
+            is MieruBean -> false
             is NekoBean -> false
             is ConfigBean -> false
             is DirectBean -> false
@@ -734,6 +735,7 @@ data class ProxyEntity(
         juicityBean = null
         shadowTLSBean = null
         anyTLSBean = null
+        snellBean = null
         chainBean = null
         configBean = null
         nekoBean = null
@@ -742,6 +744,7 @@ data class ProxyEntity(
         openvpnBean = null
         openconnectBean = null
         tailscaleBean = null
+        tailcatBean = null
         torBean = null
         trustTunnelBean = null
         shadowquicBean = null

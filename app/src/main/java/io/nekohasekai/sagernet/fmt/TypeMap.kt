@@ -18,6 +18,7 @@ object TypeMap : HashMap<String, Int>() {
         this["wg"] = ProxyEntity.TYPE_WG
         this["tuic"] = ProxyEntity.TYPE_TUIC
         this["juicity"] = ProxyEntity.TYPE_JUICITY
+        this["shadowtls"] = ProxyEntity.TYPE_SHADOWTLS
         this["anytls"] = ProxyEntity.TYPE_ANYTLS
         this["snell"] = ProxyEntity.TYPE_SNELL
         this["direct"] = ProxyEntity.TYPE_DIRECT
@@ -38,7 +39,10 @@ object TypeMap : HashMap<String, Int>() {
 
     init {
         TypeMap.forEach { (key, type) ->
-            reversed[type] = key
+            // Prefer canonical name "shadowquic" over alias "sq" deterministically
+            if (key != "sq" || !reversed.containsKey(type)) {
+                reversed[type] = key
+            }
         }
     }
 
