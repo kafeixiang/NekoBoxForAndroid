@@ -55,11 +55,71 @@ data class RuleEntity(
     var tcpPrefix: String = "",
     @ColumnInfo(defaultValue = "")
     var clashMode: String = "",
+    @ColumnInfo(defaultValue = "")
+    var action: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var rejectNoDrop: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var overrideAddress: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var overridePort: Int = 0,
+    @ColumnInfo(defaultValue = "")
+    var networkStrategy: String = "",
+    @ColumnInfo(defaultValue = "")
+    var fallbackDelay: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var udpDisableDomainUnmapping: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    var udpConnect: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var udpTimeout: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var tlsFragment: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var tlsFragmentFallbackDelay: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var tlsRecordFragment: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var sniffTimeout: String = "",
+    @ColumnInfo(defaultValue = "")
+    var sniffers: Set<String> = emptySet(),
+    @ColumnInfo(defaultValue = "")
+    var resolveServer: String = "",
+    @ColumnInfo(defaultValue = "")
+    var resolveStrategy: String = "",
+    @ColumnInfo(defaultValue = "")
+    var resolveTimeout: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var resolveDisableCache: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    var resolveDisableOptimisticCache: Boolean = false,
+    @ColumnInfo(defaultValue = "-1")
+    var resolveRewriteTTL: Int = -1,
+    @ColumnInfo(defaultValue = "")
+    var resolveClientSubnet: String = "",
 ) : Parcelable {
 
     companion object {
         const val MODE_DIRECT = "direct"
         const val MODE_GLOBAL = "global"
+
+        const val ACTION_ROUTE = "route"
+        const val ACTION_ROUTE_OPTIONS = "route-options"
+        const val ACTION_REJECT = "reject"
+        const val ACTION_HIJACK_DNS = "hijack-dns"
+        const val ACTION_SNIFF = "sniff"
+        const val ACTION_RESOLVE = "resolve"
+    }
+
+    fun effectiveAction(): String {
+        return action.ifBlank { ACTION_ROUTE }
+    }
+
+    fun hasRouteOptions(): Boolean {
+        return overrideAddress.isNotBlank() ||
+            overridePort > 0 ||
+            tlsFragment ||
+            tlsRecordFragment
     }
 
     fun displayName(): String {
@@ -80,25 +140,55 @@ data class RuleEntity(
         if (wifiSsid.isNotBlank()) summary += "ssid: $wifiSsid\n"
         if (wifiBssid.isNotBlank()) summary += "bssid: $wifiBssid\n"
         if (protocol.isNotBlank()) summary += "protocol: $protocol\n"
-        if (ipIsPrivate) summary += "dst: private\n"
-        if (sourceIpIsPrivate) summary += "src: private\n"
-        if (rejectMethod.isNotBlank()) summary += "reject: $rejectMethod\n"
-        if (ipVersion == 4) summary += "ip: v4\n"
-        if (ipVersion == 6) summary += "ip: v6\n"
         if (client.isNotBlank()) summary += "client: $client\n"
         if (networkIsExpensive) summary += "[expensive net]\n"
-        if (networkIsConstrained) summary += "[constrained net]\n"
-        if (tcpPrefix.isNotBlank()) summary += "tcp prefix: $tcpPrefix\n"
         if (clashMode.isNotBlank()) summary += "clashMode: $clashMode\n"
         if (invert) summary += "[invert]\n"
         if (packages.isNotEmpty()) summary += app.getString(
             R.string.apps_message, packages.size
         ) + "\n"
-        val lines = summary.trim().split("\n")
+        when (effectiveAction()) {
+            ACTION_ROUTE -> {
+                if (outbound == -2L && rejectMethod.isNotBlank()) {
+                    summary += "reject: $rejectMethod\n"
+                }
+            }
+
+            ACTION_REJECT -> {
+                if (rejectMethod.isNotBlank()) summary += "method: $rejectMethod\n"
+            }
+
+            ACTION_ROUTE_OPTIONS -> {
+                if (overrideAddress.isNotBlank()) summary += "override: $overrideAddress\n"
+                if (overridePort > 0) summary += "override port: $overridePort\n"
+                if (tlsFragment) {
+                    summary += if (tlsFragmentFallbackDelay.isNotBlank()) {
+                        "TLS fragment ($tlsFragmentFallbackDelay)\n"
+                    } else {
+                        "TLS fragment\n"
+                    }
+                } else if (tlsRecordFragment) {
+                    summary += "TLS record fragment\n"
+                }
+            }
+
+            ACTION_SNIFF -> {
+                if (sniffers.isNotEmpty()) summary += "sniffer: ${sniffers.sorted().joinToString(", ")}\n"
+                if (sniffTimeout.isNotBlank()) summary += "timeout: $sniffTimeout\n"
+            }
+
+            ACTION_RESOLVE -> {
+                if (resolveStrategy.isNotBlank()) summary += "strategy: $resolveStrategy\n"
+                if (resolveDisableCache) summary += "disable cache\n"
+                if (resolveRewriteTTL >= 0) summary += "rewrite TTL: $resolveRewriteTTL\n"
+                if (resolveClientSubnet.isNotBlank()) summary += "client subnet: $resolveClientSubnet\n"
+            }
+        }
+        val lines = summary.trim().split("\n").filter { it.isNotBlank() }
         return if (lines.size > 3) {
             lines.subList(0, 3).joinToString("\n", postfix = "\n...")
         } else {
-            summary.trim()
+            lines.joinToString("\n")
         }
     }
 
@@ -109,6 +199,22 @@ data class RuleEntity(
             -2L -> app.getString(R.string.route_block)
             else -> ProfileManager.getProfile(outbound)?.displayName()
                 ?: app.getString(R.string.error_title)
+        }
+    }
+
+    fun displayAction(): String {
+        return when (effectiveAction()) {
+            ACTION_ROUTE -> displayOutbound()
+            ACTION_ROUTE_OPTIONS -> "action: $ACTION_ROUTE_OPTIONS"
+            ACTION_REJECT -> if (rejectMethod.isNotBlank()) {
+                "action: $ACTION_REJECT ($rejectMethod)"
+            } else {
+                "action: $ACTION_REJECT"
+            }
+            ACTION_HIJACK_DNS -> "action: $ACTION_HIJACK_DNS"
+            ACTION_SNIFF -> "action: $ACTION_SNIFF"
+            ACTION_RESOLVE -> "action: $ACTION_RESOLVE"
+            else -> "action: $action"
         }
     }
 
