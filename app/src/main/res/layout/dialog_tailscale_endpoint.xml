@@ -94,6 +94,7 @@
                 </LinearLayout>
 
                 <View
+                    android:id="@+id/dividerThisDevice"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:background="?android:attr/listDivider" />
@@ -103,6 +104,9 @@
                     android:id="@+id/rowThisDevice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingVertical="8dp">
@@ -136,9 +140,16 @@
 
                     </LinearLayout>
 
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_navigation_chevron_right"
+                        app:tint="?android:attr/textColorSecondary" />
+
                 </LinearLayout>
 
                 <View
+                    android:id="@+id/dividerExitNode"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:background="?android:attr/listDivider" />
@@ -278,7 +289,7 @@
                     android:text="@string/tailscale_reauthenticate"
                     android:visibility="gone" />
 
-                <!-- 登出按钮 -->
+                <!-- 登出按钮 (HUSI parity: Running 状态下的重新认证与登出在“此设备”详情页展示) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLogoutTailscale"
                     style="?attr/materialButtonOutlinedStyle"
@@ -287,6 +298,7 @@
                     android:layout_marginTop="8dp"
                     android:text="@string/tailscale_logout"
                     android:textColor="@color/material_red_500"
+                    android:visibility="gone"
                     app:strokeColor="@color/material_red_500" />
 
             </LinearLayout>

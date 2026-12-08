@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.fmt.tailscale
 
+import android.os.Build
+import android.provider.Settings
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.ktx.blankAsNull
 import io.nekohasekai.sagernet.ktx.linkBuilder
@@ -10,10 +12,53 @@ import moe.matsuri.nb4a.SingBoxOptions
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
+import java.util.Locale
+
+internal fun formatAndroidDeviceHostname(
+    deviceName: String?,
+    manufacturer: String?,
+    model: String?,
+): String? {
+    val cleanDeviceName = deviceName?.trim()?.takeIf {
+        it.isNotEmpty() && !it.equals("localhost", ignoreCase = true)
+    }
+    if (cleanDeviceName != null) {
+        return cleanDeviceName
+    }
+    val manu = manufacturer?.trim().orEmpty()
+    var cleanModel = model?.trim().orEmpty()
+    if (manu.isNotEmpty() && cleanModel.isNotEmpty()) {
+        val index = cleanModel.lowercase(Locale.ROOT).indexOf(manu.lowercase(Locale.ROOT))
+        if (index != -1) {
+            cleanModel = cleanModel.substring(index + manu.length).trim()
+        }
+    }
+    val combined = listOf(manu, cleanModel).filter { it.isNotEmpty() }.joinToString(" ").trim()
+    return combined.takeIf { it.isNotEmpty() && !it.equals("localhost", ignoreCase = true) }
+}
+
+fun defaultTailscaleHostname(): String? {
+    val deviceName = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            Settings.Global.getString(
+                SagerNet.application.contentResolver,
+                Settings.Global.DEVICE_NAME,
+            )
+        } else {
+            null
+        }
+    }.getOrNull()
+    return formatAndroidDeviceHostname(
+        deviceName = deviceName,
+        manufacturer = runCatching { Build.MANUFACTURER }.getOrNull(),
+        model = runCatching { Build.MODEL }.getOrNull(),
+    )
+}
 
 fun buildSingBoxEndpointTailscaleBean(
     bean: TailscaleBean,
     extraRoutes: List<String> = emptyList(),
+    fallbackHostname: String? = defaultTailscaleHostname(),
 ): SingBoxOptions.Endpoint_TailscaleOptions {
     return SingBoxOptions.Endpoint_TailscaleOptions().apply {
         type = "tailscale"
@@ -22,7 +67,7 @@ fun buildSingBoxEndpointTailscaleBean(
         auth_key = bean.authKey.blankAsNull()
         control_url = bean.controlURL.blankAsNull()
         ephemeral = bean.ephemeral?.takeIf { it }
-        hostname = bean.hostname.blankAsNull()
+        hostname = bean.hostname.blankAsNull() ?: fallbackHostname?.blankAsNull()
         accept_routes = bean.acceptRoutes?.takeIf { it }
         exit_node = bean.exitNode.blankAsNull()
         exit_node_allow_lan_access = bean.exitNodeAllowLANAccess?.takeIf { it }

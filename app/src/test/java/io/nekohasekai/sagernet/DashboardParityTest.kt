@@ -5,7 +5,10 @@ import io.nekohasekai.sagernet.api.DaemonConnectionEventType
 import io.nekohasekai.sagernet.api.DaemonConnectionTracker
 import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
+import io.nekohasekai.sagernet.api.OpenConnectEndpointStatus
+import io.nekohasekai.sagernet.api.OpenVPNEndpointStatus
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
+import io.nekohasekai.sagernet.api.TailscalePeer
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.isLocalTcpPortAvailable
@@ -15,6 +18,9 @@ import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.fmt.shadowsocksr.ShadowsocksRBean
 import io.nekohasekai.sagernet.fmt.snell.SnellBean
+import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
+import io.nekohasekai.sagernet.fmt.tailscale.buildSingBoxEndpointTailscaleBean
+import io.nekohasekai.sagernet.fmt.tailscale.formatAndroidDeviceHostname
 import io.nekohasekai.sagernet.fmt.trusttunnel.TrustTunnelBean
 import io.nekohasekai.sagernet.fmt.v2ray.VMessBean
 import java.net.InetSocketAddress
@@ -275,9 +281,110 @@ class DashboardParityTest {
         assertFalse(parsed.copy(keyAuth = true).canReauthenticate)
         assertFalse(TailscaleEndpointStatus(backendState = "Running", keyAuth = true).canReauthenticate)
         assertFalse(TailscaleEndpointStatus(backendState = "Running", keyAuth = true).canLogout)
-        // Running + interactive auth -> both reauthenticate and logout
+        // Running + interactive auth -> both reauthenticate and logout (on self peer detail)
         assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canReauthenticate)
         assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canLogout)
+        assertTrue(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canInteractiveAuthOnSelf)
+        assertFalse(TailscaleEndpointStatus(backendState = "Running", keyAuth = false).canReauthenticateOnEndpoint)
+        assertTrue(TailscaleEndpointStatus(backendState = "NeedsLogin", keyAuth = false, authUrl = "").canReauthenticateOnEndpoint)
+        assertFalse(TailscaleEndpointStatus(backendState = "NeedsLogin", keyAuth = false, authUrl = "https://login.tailscale.com/a/123").canReauthenticateOnEndpoint)
+    }
+
+    @Test
+    fun tailscaleDisconnect_clearsEndpointStates() {
+        DashboardDaemonClient.tailscaleEndpoints.value = listOf(
+            TailscaleEndpointStatus(tag = "g-65", backendState = "Running"),
+        )
+        DashboardDaemonClient.openConnectEndpoints.value = listOf(
+            OpenConnectEndpointStatus(tag = "g-66", state = "connected"),
+        )
+        DashboardDaemonClient.openVPNEndpoints.value = listOf(
+            OpenVPNEndpointStatus(tag = "g-67", state = "connected"),
+        )
+
+        DashboardDaemonClient.onServiceStateChanged(false)
+
+        assertTrue(DashboardDaemonClient.tailscaleEndpoints.value.isEmpty())
+        assertTrue(DashboardDaemonClient.openConnectEndpoints.value.isEmpty())
+        assertTrue(DashboardDaemonClient.openVPNEndpoints.value.isEmpty())
+    }
+
+    @Test
+    fun tailscaleHostname_usesAndroidDeviceModelWhenUnset() {
+        assertEquals(
+            "OnePlus PGP110",
+            formatAndroidDeviceHostname(deviceName = null, manufacturer = "OnePlus", model = "OnePlus PGP110"),
+        )
+        assertEquals(
+            "My Phone",
+            formatAndroidDeviceHostname(deviceName = "My Phone", manufacturer = "OnePlus", model = "PGP110"),
+        )
+        assertEquals(
+            "OnePlus PGP110",
+            formatAndroidDeviceHostname(deviceName = "localhost", manufacturer = "OnePlus", model = "PGP110"),
+        )
+
+        val defaultBean = TailscaleBean().apply { initializeDefaultValues() }
+        val builtDefault = buildSingBoxEndpointTailscaleBean(
+            bean = defaultBean,
+            fallbackHostname = "OnePlus PGP110",
+        )
+        assertEquals("OnePlus PGP110", builtDefault.hostname)
+
+        val customBean = TailscaleBean().apply {
+            initializeDefaultValues()
+            hostname = "custom-host"
+        }
+        val builtCustom = buildSingBoxEndpointTailscaleBean(
+            bean = customBean,
+            fallbackHostname = "OnePlus PGP110",
+        )
+        assertEquals("custom-host", builtCustom.hostname)
+    }
+
+    @Test
+    fun tailscalePeerAndPingProto_matchHusiParity() {
+        val selfOut = ByteArrayOutputStream()
+        writeString(selfOut, 1, "localhost")
+        writeString(selfOut, 2, "oneplus-pgp110.tail123.ts.net.")
+        writeString(selfOut, 3, "android")
+        writeString(selfOut, 4, "100.64.0.1")
+        writeInt(selfOut, 5, 1L)
+        writeString(selfOut, 12, "stable-self")
+        writeInt(selfOut, 15, 1L) // shareeNode = true
+
+        val epOut = ByteArrayOutputStream()
+        writeString(epOut, 1, "g-65")
+        writeString(epOut, 2, "Running")
+        writeString(epOut, 5, "example.com")
+        writeBytes(epOut, 7, selfOut.toByteArray())
+
+        val updateOut = ByteArrayOutputStream()
+        writeBytes(updateOut, 1, epOut.toByteArray())
+
+        val parsed = DashboardDaemonClient.parseTailscaleStatusUpdate(updateOut.toByteArray()).single()
+        val selfPeer = parsed.self!!
+        assertEquals("oneplus-pgp110.tail123.ts.net", selfPeer.magicDnsName)
+        assertEquals("oneplus-pgp110", selfPeer.displayName)
+        assertEquals("oneplus-pgp110.tail123.ts.net", selfPeer.peerId)
+        assertTrue(selfPeer.shareeNode)
+        assertEquals(selfPeer, parsed.findPeer(selfPeer.peerId))
+
+        // Ping request & response
+        val pingReq = DaemonProto.buildTailscalePingRequest("g-65", "100.64.0.2")
+        assertEquals(0.toByte(), pingReq[0])
+        val pingRespOut = ByteArrayOutputStream()
+        writeTag(pingRespOut, 1, 1) // double latencyMs
+        val bits = java.lang.Double.doubleToRawLongBits(23.5)
+        for (i in 0 until 8) pingRespOut.write(((bits ushr (i * 8)) and 0xFFL).toInt())
+        writeInt(pingRespOut, 2, 1L) // isDirect = true
+        writeString(pingRespOut, 3, "198.51.100.10:41641")
+        writeString(pingRespOut, 5, "tok")
+        val pingResp = DaemonProto.parseTailscalePingResponse(pingRespOut.toByteArray())
+        assertEquals(23.5, pingResp.latencyMs, 0.001)
+        assertTrue(pingResp.isDirect)
+        assertEquals("198.51.100.10:41641", pingResp.endpoint)
+        assertEquals("tok", pingResp.derpRegionCode)
     }
 
     @Test
