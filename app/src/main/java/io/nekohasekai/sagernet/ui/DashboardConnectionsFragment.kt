@@ -69,11 +69,8 @@ class DashboardConnectionsFragment : NamedFragment(R.layout.layout_dashboard_con
 
         connAdapter = DashboardConnectionsAdapter(
             onItemClick = { item ->
-                ConnectionDetailBottomSheet(item) { id ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        DashboardDaemonClient.closeConnection(id)
-                    }
-                }.show(childFragmentManager, "connection_detail")
+                ConnectionDetailBottomSheet.newInstance(item.id)
+                    .show(childFragmentManager, "connection_detail")
             },
             onCloseConnection = { id ->
                 viewLifecycleOwner.lifecycleScope.launch {

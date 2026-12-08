@@ -30,12 +30,22 @@ import io.nekohasekai.sagernet.utils.OutboundNameResolver
 import io.nekohasekai.sagernet.utils.PackageCache
 import kotlinx.coroutines.launch
 
-class ConnectionDetailBottomSheet(
-    initialItem: ConnectionItem,
-    private val onCloseConnection: (String) -> Unit,
-) : BottomSheetDialogFragment() {
+class ConnectionDetailBottomSheet : BottomSheetDialogFragment() {
 
-    private var currentItem: ConnectionItem = initialItem
+    companion object {
+        private const val ARG_CONNECTION_ID = "arg_connection_id"
+
+        fun newInstance(connectionId: String): ConnectionDetailBottomSheet {
+            return ConnectionDetailBottomSheet().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_CONNECTION_ID, connectionId)
+                }
+            }
+        }
+    }
+
+    private var connectionId: String = ""
+    private var currentItem: ConnectionItem? = null
     private var _binding: DialogConnectionDetailBinding? = null
     private val binding get() = _binding!!
 
@@ -54,6 +64,11 @@ class ConnectionDetailBottomSheet(
     private lateinit var selectableRows: List<SelectableRowBinding>
     private lateinit var allValueTextViews: List<TextView>
     private lateinit var spacerColumns: List<View>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        connectionId = arguments?.getString(ARG_CONNECTION_ID).orEmpty()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -174,13 +189,19 @@ class ConnectionDetailBottomSheet(
         )
 
         setupClickHandlers()
-        bindConnection(currentItem)
+        val initial = DashboardDaemonClient.allConnections.value.firstOrNull { it.id == connectionId }
+        if (initial == null) {
+            dismissAllowingStateLoss()
+            return
+        }
+        currentItem = initial
+        bindConnection(initial)
         updateSelectionUi()
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 DashboardDaemonClient.allConnections.collect { connections ->
-                    val updated = connections.firstOrNull { it.id == currentItem.id } ?: return@collect
+                    val updated = connections.firstOrNull { it.id == connectionId } ?: return@collect
                     currentItem = updated
                     bindConnection(updated)
                 }
@@ -200,7 +221,8 @@ class ConnectionDetailBottomSheet(
             updateSelectionUi()
         }
         binding.btnConfirmCreateRule.setOnClickListener {
-            val draft = createRouteDraft(selectedFields, currentItem, resolvedProcessPackage)
+            val item = currentItem ?: return@setOnClickListener
+            val draft = createRouteDraft(selectedFields, item, resolvedProcessPackage)
             val intent = Intent(requireContext(), RouteSettingsActivity::class.java).apply {
                 putExtra(RouteSettingsActivity.EXTRA_RULE_DRAFT, draft)
             }
@@ -208,7 +230,10 @@ class ConnectionDetailBottomSheet(
             dismiss()
         }
         binding.btnHeaderCloseConnection.setOnClickListener {
-            onCloseConnection(currentItem.id)
+            val item = currentItem ?: return@setOnClickListener
+            viewLifecycleOwner.lifecycleScope.launch {
+                DashboardDaemonClient.closeConnection(item.id)
+            }
             dismiss()
         }
         binding.ivDetailAppIcon.setOnClickListener {
@@ -248,7 +273,7 @@ class ConnectionDetailBottomSheet(
     private fun updateSelectionUi() {
         val p = palette ?: return
         binding.btnCreateRule.visibility = if (isSelecting) View.GONE else View.VISIBLE
-        binding.btnHeaderCloseConnection.visibility = if (isSelecting || currentItem.isClosed) View.GONE else View.VISIBLE
+        binding.btnHeaderCloseConnection.visibility = if (isSelecting || currentItem?.isClosed == true) View.GONE else View.VISIBLE
         binding.btnCancelCreateRule.visibility = if (isSelecting) View.VISIBLE else View.GONE
         binding.btnConfirmCreateRule.visibility = if (isSelecting) View.VISIBLE else View.GONE
         binding.tvCreateRuleHint.visibility = if (isSelecting) View.VISIBLE else View.GONE

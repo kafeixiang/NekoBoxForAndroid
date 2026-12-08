@@ -161,7 +161,22 @@ func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 func tryDecodeBase64(raw string) ([]byte, error) {
 	var errors []error
 	var b []byte
-	b, err := base64.StdEncoding.DecodeString(raw)
+	b, err := base64.URLEncoding.DecodeString(raw)
+	if err == nil {
+		return b, nil
+	}
+	errors = append(errors, err)
+	b, err = base64.RawURLEncoding.DecodeString(raw)
+	if err == nil {
+		return b, nil
+	}
+	errors = append(errors, err)
+	b, err = base64.StdEncoding.DecodeString(raw)
+	if err == nil {
+		return b, nil
+	}
+	errors = append(errors, err)
+	b, err = base64.RawStdEncoding.DecodeString(raw)
 	if err == nil {
 		return b, nil
 	}

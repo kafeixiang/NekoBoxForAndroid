@@ -379,7 +379,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var enableNTP by configurationStore.boolean(Key.ENABLE_NTP)
     var ntpServer by configurationStore.string(Key.NTP_SERVER) { "time.apple.com" }
     var defaultNetworkStrategy by configurationStore.string(Key.DEFAULT_NETWORK_STRATEGY)
-    var defaultFallbackDelay by configurationStore.int(Key.DEFAULT_FALLBACK_DELAY) { 300 }
+    var defaultFallbackDelay by configurationStore.stringToInt(Key.DEFAULT_FALLBACK_DELAY) { 300 }
 
     var webdavServer: String?
         get() = configurationStore.getString("webdavServer")

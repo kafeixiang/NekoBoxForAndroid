@@ -128,7 +128,11 @@ fun buildConfig(
             val beanList = ArrayList<ProxyEntity>()
             for (proxyId in bean.proxies) {
                 val item = beansMap[proxyId] ?: continue
-                beanList.addAll(item.resolveChainInternal())
+                if (item.type == ProxyEntity.TYPE_PROXY_SET) {
+                    beanList.add(item)
+                } else {
+                    beanList.addAll(item.resolveChainInternal())
+                }
             }
             return beanList.asReversed()
         }
@@ -430,14 +434,10 @@ fun buildConfig(
             var muxApplied = false
 
             val isProxySet = entity.type == ProxyEntity.TYPE_PROXY_SET
-            val readableNames = if (isProxySet) {
-                mutableSetOf<String>()
-            } else {
-                null
-            }
+            val outboundsStartIndex = outbounds.size
+            val readableNames = linkedSetOf<String>()
 
             fun addReadableName(name: String): String {
-                if (readableNames == null) return name
                 if (readableNames.add(name)) {
                     return name
                 }
@@ -495,6 +495,7 @@ fun buildConfig(
                             })
                         } else {
                             pastOutbound._hack_config_map["detour"] = tagOut
+                            pastOutbound._hack_config_map.remove("domain_resolver")
                         }
                     } else {
                         // index == 0 means last profile in chain / not chain
@@ -613,7 +614,20 @@ fun buildConfig(
                             buildSingBoxOutboundTorBean(bean)
 
                         is ProxySetBean -> {
-                            val tags = readableNames!!.toList().filterNot { it == tagOut }
+                            val tags = if (isProxySet) {
+                                readableNames.toList().filterNot { it == tagOut }
+                            } else {
+                                // ProxySet nested inside a ChainBean: build its members as a sub-chain
+                                val nestedTags = mutableListOf<String>()
+                                for (member in bean.resolveMembers(proxyEntity.id)) {
+                                    if (member.id == proxyEntity.id ||
+                                        member.type == ProxyEntity.TYPE_PROXY_SET ||
+                                        member.type == ProxyEntity.TYPE_CHAIN
+                                    ) continue
+                                    nestedTags.add(buildChain(member.id, member))
+                                }
+                                nestedTags
+                            }
                             buildSingBoxOutboundProxySetBean(bean, tags)
                         }
 
@@ -648,8 +662,8 @@ fun buildConfig(
                         } catch (_: Exception) {
                         }
 
-                        // domain_resolver
-                        pastEntity?.requireBean()?.apply {
+                        // domain_resolver & force direct DNS for server domain
+                        bean.apply {
                             if (!serverAddress.isNullOrBlank() && !serverAddress.isIpAddress()) {
                                 domainListDNSDirectForce.add("full:$serverAddress")
                             }
@@ -748,6 +762,7 @@ fun buildConfig(
                     val pluginType = bean.plugin.substringBefore(";")
                     val shadowtlsTag = "$tagOut-shadowtls"
                     currentOutbound._hack_config_map["detour"] = shadowtlsTag
+                    currentOutbound._hack_config_map.remove("domain_resolver")
                     (currentOutbound as? Outbound_ShadowsocksOptions)?.detour = shadowtlsTag
 
                     val opts = PluginOptions(
@@ -798,9 +813,9 @@ fun buildConfig(
                 }
             }
 
-            if (entity.type == ProxyEntity.TYPE_PROXY_SET) {
+            if (entity.type == ProxyEntity.TYPE_PROXY_SET && outbounds.size > outboundsStartIndex) {
                 outbounds.add(
-                    outbounds.size - profileList.size,
+                    outboundsStartIndex,
                     outbounds.removeAt(outbounds.lastIndex),
                 )
             }
@@ -1108,23 +1123,6 @@ fun buildConfig(
             }
         }
 
-        if (!forTest) {
-            for ((endpointTag, dnsType) in vpnWithPushDNS) {
-                val dnsTag = "dns-$endpointTag"
-                dns.servers.add(SingBoxOptions.DNSServerOptions().apply {
-                    type = dnsType
-                    tag = dnsTag
-                    endpoint = endpointTag
-                    accept_default_resolvers = true
-                    accept_search_domain = true
-                })
-                dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                    preferred_by = listOf(dnsTag)
-                    server = dnsTag
-                })
-            }
-        }
-
         dns.final_ = if (forTest) "dns-direct" else "dns-remote"
         dns.strategy = if (forTest) directDnsStrategy else remoteDnsStrategy
 
@@ -1138,6 +1136,22 @@ fun buildConfig(
                 clash_mode = "Direct"
                 server = "dns-direct"
             })
+        }
+
+        // VPN push DNS (Tailscale / OpenConnect / OpenVPN) must take priority over Clash mode rules (1:1 HUSI)
+        if (!forTest) {
+            for ((endpointTag, dnsType) in vpnWithPushDNS) {
+                val dnsTag = "dns-$endpointTag"
+                dns.servers.add(SingBoxOptions.DNSServerOptions().apply {
+                    type = dnsType
+                    tag = dnsTag
+                    endpoint = endpointTag
+                })
+                dns.rules.add(0, DNSRule_DefaultOptions().apply {
+                    preferred_by = listOf(dnsTag)
+                    server = dnsTag
+                })
+            }
         }
 
         // dns object user rules
@@ -1232,15 +1246,28 @@ fun buildConfig(
             endpointTypes.contains(it._hack_config_map["type"])
         }
         if (epList.isNotEmpty()) {
-            if (forTest) {
-                for (ep in epList) {
-                    ep._hack_config_map["on_demand"] = true
-                }
-            } else if (buildSelector) {
+            // Do not set on_demand=true when forTest=true (matches HUSI: on_demand fails fast before endpoint is ready)
+            if (!forTest && buildSelector) {
                 val activeTag = tagMap[proxy.id]
+                val activeChainTags = mutableSetOf<String>()
+                if (activeTag != null) {
+                    activeChainTags.add(activeTag)
+                    val outboundsByTag = outbounds.associateBy {
+                        (it as? Outbound)?.tag ?: it._hack_config_map["tag"] as? String
+                    }
+                    val queue = ArrayDeque<String>()
+                    queue.add(activeTag)
+                    while (queue.isNotEmpty()) {
+                        val cur = outboundsByTag[queue.removeFirst()] ?: continue
+                        val detour = cur._hack_config_map["detour"] as? String
+                        if (!detour.isNullOrEmpty() && activeChainTags.add(detour)) {
+                            queue.add(detour)
+                        }
+                    }
+                }
                 for (ep in epList) {
                     val epTag = (ep as? Outbound)?.tag ?: ep._hack_config_map["tag"] as? String
-                    if (epTag != null && epTag != activeTag) {
+                    if (epTag != null && epTag !in activeChainTags) {
                         ep._hack_config_map["on_demand"] = true
                     }
                 }

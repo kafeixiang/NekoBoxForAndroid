@@ -77,6 +77,12 @@ func (w *boxPlatformInterfaceWrapper) OpenInterface(options *tun.Options, platfo
 	if err != nil {
 		return nil, fmt.Errorf("intfBox.OpenTun: %v", err)
 	}
+	if name, nameErr := tunnelName(int32(tunFd)); nameErr == nil && name != "" {
+		options.Name = name
+	}
+	if options.Name != "" && options.InterfaceMonitor != nil {
+		options.InterfaceMonitor.RegisterMyInterface(options.Name)
+	}
 	tunFd, err = syscall.Dup(tunFd)
 	if err != nil {
 		return nil, fmt.Errorf("syscall.Dup: %v", err)

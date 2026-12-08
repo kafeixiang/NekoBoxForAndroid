@@ -11,6 +11,8 @@ import moe.matsuri.nb4a.utils.NGUtil
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.decodeHex
 import org.json.JSONObject
 
 private val supportedKcpHeaderType = arrayOf(
@@ -867,6 +869,44 @@ fun buildSingBoxOutboundStreamSettings(bean: StandardV2RayBean): V2RayTransportO
     return null
 }
 
+internal fun normalizeSingleCertSha256Pin(raw: String): String? {
+    var trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    if (trimmed.startsWith("sha256:", ignoreCase = true) || trimmed.startsWith("sha256/", ignoreCase = true)) {
+        trimmed = trimmed.substring(7).trim()
+    }
+    if (trimmed.isEmpty()) return null
+
+    val hexCandidate = trimmed.replace(":", "").replace(" ", "")
+    if (hexCandidate.length == 64 && hexCandidate.all { it in "0123456789abcdefABCDEF" }) {
+        return hexCandidate.decodeHex().base64()
+    }
+
+    val stdB64 = trimmed.replace('-', '+').replace('_', '/').let { s ->
+        val rem = s.length % 4
+        if (rem == 0) s else s + "=".repeat(4 - rem)
+    }
+    val decoded = stdB64.decodeBase64()
+    if (decoded != null && decoded.size == 32) {
+        return decoded.base64()
+    }
+    return trimmed
+}
+
+internal fun normalizeCertSha256Pins(raw: String): List<String> {
+    return raw.listByLineOrComma().mapNotNull { normalizeSingleCertSha256Pin(it) }
+}
+
+internal fun isCertSha256PinString(raw: String): Boolean {
+    val cert = raw.trim()
+    if (cert.isEmpty() || cert.startsWith("-----BEGIN")) return false
+    if (cert.startsWith("sha256:", ignoreCase = true) || cert.startsWith("sha256/", ignoreCase = true)) {
+        return true
+    }
+    val hexCandidate = cert.replace(":", "").replace(" ", "")
+    return hexCandidate.length == 64 && hexCandidate.all { it in "0123456789abcdefABCDEF" }
+}
+
 fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
     if (bean.security != "tls") return null
     return OutboundTLSOptions().apply {
@@ -882,10 +922,8 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
         if (!bean.alpn.isNullOrBlank()) alpn = bean.alpn.listByLineOrComma()
         if (!bean.certificates.isNullOrBlank()) {
             val cert = bean.certificates.trim()
-            if (cert.startsWith("sha256:", ignoreCase = true) || cert.startsWith("sha256/", ignoreCase = true)) {
-                certificate_sha256 = listOf(cert.substring(7).trim())
-            } else if (cert.length == 64 && cert.all { it in "0123456789abcdefABCDEF" }) {
-                certificate_sha256 = listOf(cert)
+            if (isCertSha256PinString(cert)) {
+                certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
             } else {
                 certificate = bean.certificates
             }
@@ -927,7 +965,7 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
             cipher_suites = bean.tlsCipherSuites.listByLineOrComma()
         }
         if (bean.tlsHandshakeTimeout != null && bean.tlsHandshakeTimeout > 0) {
-            handshake_timeout = bean.tlsHandshakeTimeout.toLong()
+            handshake_timeout = "${bean.tlsHandshakeTimeout}s"
         }
         if (!bean.clientCertificate.isNullOrBlank()) {
             client_certificate = listOf(bean.clientCertificate)

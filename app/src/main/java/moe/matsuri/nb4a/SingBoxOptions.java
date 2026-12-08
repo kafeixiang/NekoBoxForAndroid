@@ -2116,7 +2116,7 @@ public class SingBoxOptions {
 
         public Boolean fragment;
 
-        public Long fragment_fallback_delay;
+        public String fragment_fallback_delay;
 
         public Boolean record_fragment;
 
@@ -2128,7 +2128,7 @@ public class SingBoxOptions {
 
         public Boolean kernel_rx;
 
-        public Long handshake_timeout;
+        public String handshake_timeout;
 
         public OutboundECHOptions ech;
 
