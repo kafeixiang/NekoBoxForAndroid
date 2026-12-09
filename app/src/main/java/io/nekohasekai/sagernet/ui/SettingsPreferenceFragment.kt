@@ -142,6 +142,21 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         val resolveDestination = findPreference<SwitchPreference>(Key.RESOLVE_DESTINATION)!!
         val acquireWakeLock = findPreference<SwitchPreference>(Key.ACQUIRE_WAKE_LOCK)!!
         val hideFromRecentApps = findPreference<SwitchPreference>(Key.HIDE_FROM_RECENT_APPS)!!
+        val enableNativeDashboard = findPreference<SwitchPreference>(Key.ENABLE_NATIVE_DASHBOARD)
+        val nativeDashboardPort = findPreference<EditTextPreference>(Key.NATIVE_DASHBOARD_PORT)
+        nativeDashboardPort?.apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
+            isVisible = DataStore.enableNativeDashboard
+            onPreferenceChangeListener = reloadListener
+        }
+        enableNativeDashboard?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            nativeDashboardPort?.isVisible = enabled
+            (activity as? MainActivity)?.refreshNavMenu(DataStore.enableClashAPI, enabled)
+            needReload()
+            true
+        }
+
         val enableClashAPI = findPreference<SwitchPreference>(Key.ENABLE_CLASH_API)!!
         enableClashAPI.setOnPreferenceChangeListener { _, newValue ->
             (activity as MainActivity?)?.refreshNavMenu(newValue as Boolean)

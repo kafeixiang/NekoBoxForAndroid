@@ -496,6 +496,9 @@ fun buildConfig(
                         } else {
                             pastOutbound._hack_config_map["detour"] = tagOut
                             pastOutbound._hack_config_map.remove("domain_resolver")
+                            if (pastOutbound is Outbound_TailcatOptions) {
+                                pastOutbound._hack_config_map["http_client"] = mapOf("detour" to tagOut)
+                            }
                         }
                     } else {
                         // index == 0 means last profile in chain / not chain

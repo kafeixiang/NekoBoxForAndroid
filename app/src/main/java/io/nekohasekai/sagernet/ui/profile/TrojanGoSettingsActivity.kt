@@ -23,6 +23,11 @@ class TrojanGoSettingsActivity : ProfileSettingsActivity<TrojanGoBean>() {
         DataStore.serverPassword = password
         DataStore.serverSNI = sni
         DataStore.serverAllowInsecure = allowInsecure
+        DataStore.serverALPN = alpn
+        DataStore.serverUtlsFingerprint = fingerprint
+        DataStore.serverMux = mux ?: false
+        DataStore.serverMuxConcurrency = muxConcurrency ?: 8
+        DataStore.serverTcpFastOpen = tcpFastOpen ?: false
         DataStore.serverNetwork = type
         DataStore.serverHost = host
         DataStore.serverPath = path
@@ -42,6 +47,11 @@ class TrojanGoSettingsActivity : ProfileSettingsActivity<TrojanGoBean>() {
         password = DataStore.serverPassword
         sni = DataStore.serverSNI
         allowInsecure = DataStore.serverAllowInsecure
+        alpn = DataStore.serverALPN
+        fingerprint = DataStore.serverUtlsFingerprint
+        mux = DataStore.serverMux
+        muxConcurrency = DataStore.serverMuxConcurrency
+        tcpFastOpen = DataStore.serverTcpFastOpen
         type = DataStore.serverNetwork
         host = DataStore.serverHost
         path = DataStore.serverPath
@@ -77,6 +87,16 @@ class TrojanGoSettingsActivity : ProfileSettingsActivity<TrojanGoBean>() {
         }
         findPreference<EditTextPreference>(Key.SERVER_PASSWORD1)!!.apply {
             summaryProvider = PasswordSummaryProvider
+        }
+        val muxPref = findPreference<androidx.preference.SwitchPreference>(Key.SERVER_MUX)
+        val muxConcurrencyPref = findPreference<EditTextPreference>(Key.SERVER_MUX_CONCURRENCY)
+        muxConcurrencyPref?.apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+            isVisible = DataStore.serverMux
+        }
+        muxPref?.setOnPreferenceChangeListener { _, newValue ->
+            muxConcurrencyPref?.isVisible = newValue as Boolean
+            true
         }
         wsCategory = findPreference(Key.SERVER_WS_CATEGORY)!!
         ssCategory = findPreference(Key.SERVER_SS_CATEGORY)!!

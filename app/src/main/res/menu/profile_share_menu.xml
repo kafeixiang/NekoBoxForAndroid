@@ -37,4 +37,7 @@
                 android:title="@string/action_export_file" />
         </menu>
     </item>
+    <item
+        android:id="@+id/action_clone"
+        android:title="@string/action_clone" />
 </menu>

@@ -56,6 +56,7 @@ import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowquic.toUri
 import io.nekohasekai.sagernet.fmt.v2ray.*
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
+import io.nekohasekai.sagernet.fmt.wireguard.toUri
 import io.nekohasekai.sagernet.ktx.app
 import io.nekohasekai.sagernet.ui.profile.*
 import moe.matsuri.nb4a.SingBoxOptions.BrutalOptions
@@ -521,7 +522,7 @@ data class ProxyEntity(
     fun haveStandardLink(): Boolean {
         return when (requireBean()) {
             is SSHBean -> false
-            is WireGuardBean -> false
+            is WireGuardBean -> true
             is ShadowTLSBean -> true
             is MieruBean -> false
             is NekoBean -> false
@@ -560,6 +561,7 @@ data class ProxyEntity(
             is TailscaleBean -> toUri()
             is TailcatBean -> toUri()
             is TorBean -> toUri()
+            is WireGuardBean -> toUri()
             is ShadowTLSBean -> toUri()
             is NekoBean -> ""
             else -> toUniversalLink()

@@ -41,6 +41,8 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         DataStore.serverHysteriaDisableChromeParrot = disableChromeParrot
         DataStore.serverHysteriaBrutalDebug = brutalDebug ?: false
         DataStore.serverHysteriaObfsType = obfsType
+        DataStore.serverHysteriaGeckoMin = geckoMinPacketSize ?: 0
+        DataStore.serverHysteriaGeckoMax = geckoMaxPacketSize ?: 0
         DataStore.serverHysteriaRealmEnabled = enableRealm ?: false
         DataStore.serverHysteriaRealmServerURL = realmServerURL ?: ""
         DataStore.serverHysteriaRealmToken = realmToken ?: ""
@@ -77,6 +79,8 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
         disableChromeParrot = DataStore.serverHysteriaDisableChromeParrot
         brutalDebug = DataStore.serverHysteriaBrutalDebug
         obfsType = DataStore.serverHysteriaObfsType
+        geckoMinPacketSize = DataStore.serverHysteriaGeckoMin
+        geckoMaxPacketSize = DataStore.serverHysteriaGeckoMax
         enableRealm = DataStore.serverHysteriaRealmEnabled
         realmServerURL = DataStore.serverHysteriaRealmServerURL
         realmToken = DataStore.serverHysteriaRealmToken
@@ -145,9 +149,25 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
             true
         }
 
+        val obfsTypePref = findPreference<SimpleMenuPreference>(Key.SERVER_HYSTERIA_OBFS_TYPE)
+        val geckoMinPref = findPreference<EditTextPreference>(Key.SERVER_HYSTERIA_GECKO_MIN)
+        val geckoMaxPref = findPreference<EditTextPreference>(Key.SERVER_HYSTERIA_GECKO_MAX)
+        geckoMinPref?.setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        geckoMaxPref?.setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+
+        fun updateGeckoVisibility(isV2: Boolean, obfsTypeVal: String?) {
+            val showGecko = isV2 && obfsTypeVal == "gecko"
+            geckoMinPref?.isVisible = showGecko
+            geckoMaxPref?.isVisible = showGecko
+        }
+        obfsTypePref?.setOnPreferenceChangeListener { _, newValue ->
+            updateGeckoVisibility(DataStore.protocolVersion == 2, newValue?.toString())
+            true
+        }
+
         fun updateVersion(v: Int) {
             val isV2 = v == 2
-            authPayload.isVisible = true
+            authPayload.isVisible = isV2 || authType.value != "${HysteriaBean.TYPE_NONE}"
             authType.isVisible = !isV2
             protocol.isVisible = !isV2
             alpn.isVisible = !isV2
@@ -163,9 +183,10 @@ class HysteriaSettingsActivity : ProfileSettingsActivity<HysteriaBean>() {
             findPreference<SimpleMenuPreference>(Key.SERVER_HYSTERIA_BBR_PROFILE)?.isVisible = isV2
             findPreference<SwitchPreference>(Key.SERVER_HYSTERIA_DISABLE_CHROME_PARROT)?.isVisible = isV2
             findPreference<SwitchPreference>(Key.SERVER_HYSTERIA_BRUTAL_DEBUG)?.isVisible = isV2
-            findPreference<SimpleMenuPreference>(Key.SERVER_HYSTERIA_OBFS_TYPE)?.isVisible = isV2
+            obfsTypePref?.isVisible = isV2
             findPreference<EditTextPreference>(Key.SERVER_HOP_INTERVAL_MAX)?.isVisible = isV2
 
+            updateGeckoVisibility(isV2, obfsTypePref?.value)
             updateRealmVisibility(isV2, realmEnabled?.isChecked == true)
         }
         findPreference<SimpleMenuPreference>(Key.PROTOCOL_VERSION)!!.setOnPreferenceChangeListener { _, newValue ->
