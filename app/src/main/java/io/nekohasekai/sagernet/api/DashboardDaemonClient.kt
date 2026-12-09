@@ -1892,6 +1892,100 @@ object DashboardDaemonClient {
             DaemonProto.buildCancelTaildropReceivingRequest(endpointTag, senderID, fileName),
         )
 
+    private fun <T> streamGrpcWebOnce(
+        methodPath: String,
+        requestFrame: ByteArray,
+        parser: (ByteArray) -> T,
+    ): Flow<T> = flow {
+        val port = DataStore.effectiveDashboardPort()
+        if (port <= 0) error("Native dashboard daemon is not running")
+        val request = Request.Builder()
+            .url("http://127.0.0.1:$port/$methodPath")
+            .post(requestFrame.toRequestBody("application/grpc-web".toMediaType()))
+            .header("Content-Type", "application/grpc-web")
+            .header("X-Grpc-Web", "1")
+            .build()
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) error("HTTP ${response.code}")
+                val stream = response.body?.byteStream() ?: return@use
+                val dis = DataInputStream(stream)
+                while (currentCoroutineContext().isActive) {
+                    val flag = dis.read()
+                    if (flag == -1) break
+                    val length = dis.readInt()
+                    if (length < 0 || length > 10 * 1024 * 1024) break
+                    val buffer = ByteArray(length)
+                    dis.readFully(buffer)
+                    if (flag == 0) {
+                        emit(parser(buffer))
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            call.cancel()
+            throw e
+        } finally {
+            call.cancel()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun startStunTest(server: String, outboundTag: String = ""): Flow<STUNTestProgressPayload> =
+        streamGrpcWebOnce(
+            methodPath = "daemon.StartedService/StartSTUNTest",
+            requestFrame = DaemonProto.buildSTUNTestRequest(server, outboundTag),
+            parser = DaemonProto::parseSTUNTestProgress,
+        )
+
+    fun startNetworkQualityTest(
+        configURL: String,
+        outboundTag: String = "",
+        serial: Boolean = false,
+        maxRuntimeSeconds: Int = 20,
+        http3: Boolean = false,
+    ): Flow<NetworkQualityProgressPayload> =
+        streamGrpcWebOnce(
+            methodPath = "daemon.StartedService/StartNetworkQualityTest",
+            requestFrame = DaemonProto.buildNetworkQualityTestRequest(
+                configURL = configURL,
+                outboundTag = outboundTag,
+                serial = serial,
+                maxRuntimeSeconds = maxRuntimeSeconds,
+                http3 = http3,
+            ),
+            parser = DaemonProto::parseNetworkQualityProgress,
+        )
+
+    fun subscribeLog(): Flow<DaemonLogBatchPayload> =
+        streamGrpcWebOnce(
+            methodPath = "daemon.StartedService/SubscribeLog",
+            requestFrame = DaemonProto.EMPTY_GRPC_WEB_FRAME,
+            parser = DaemonProto::parseLogBatch,
+        )
+
+    suspend fun clearDaemonLogs(): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/ClearLogs",
+            DaemonProto.EMPTY_GRPC_WEB_FRAME,
+        )
+
+    fun getAvailableOutboundTags(): List<String> {
+        val tags = linkedSetOf<String>()
+        synchronized(groupsLock) {
+            daemonOutboundsCache.forEach { if (it.tag.isNotBlank()) tags.add(it.tag) }
+            daemonGroupsCache.forEach { g ->
+                if (g.tag.isNotBlank()) tags.add(g.tag)
+                g.items.forEach { if (it.tag.isNotBlank()) tags.add(it.tag) }
+            }
+        }
+        proxyGroups.value.forEach { g ->
+            if (g.name != "All proxies") tags.add(g.name)
+            tags.addAll(g.all)
+        }
+        return tags.toList()
+    }
+
     suspend fun downloadTaildropFile(
         endpointTag: String,
         fileName: String,

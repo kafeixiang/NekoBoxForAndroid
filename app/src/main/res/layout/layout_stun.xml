@@ -71,6 +71,20 @@
                             android:inputType="text"
                             android:text="stun.voipgate.com:3478" />
 
+                        <TextView
+                            android:id="@+id/lbl_stun_outbound"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="@string/outbound"
+                            android:textAppearance="?attr/textAppearanceSubtitle2" />
+
+                        <Spinner
+                            android:id="@+id/stun_outbound_spinner"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" />
+
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

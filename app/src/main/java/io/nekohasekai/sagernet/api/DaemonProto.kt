@@ -125,6 +125,43 @@ data class OpenVPNChallenge(
     val deadline: Long = 0L,
 )
 
+data class STUNTestProgressPayload(
+    val phase: Int = 0,
+    val externalAddr: String = "",
+    val latencyMs: Int = 0,
+    val natMapping: Int = 0,
+    val natFiltering: Int = 0,
+    val isFinal: Boolean = false,
+    val error: String = "",
+    val natTypeSupported: Boolean = false,
+)
+
+data class NetworkQualityProgressPayload(
+    val phase: Int = 0,
+    val downloadCapacity: Long = 0L,
+    val uploadCapacity: Long = 0L,
+    val downloadRPM: Int = 0,
+    val uploadRPM: Int = 0,
+    val idleLatencyMs: Int = 0,
+    val elapsedMs: Long = 0L,
+    val isFinal: Boolean = false,
+    val error: String = "",
+    val downloadCapacityAccuracy: Int = 0,
+    val uploadCapacityAccuracy: Int = 0,
+    val downloadRPMAccuracy: Int = 0,
+    val uploadRPMAccuracy: Int = 0,
+)
+
+data class DaemonLogEntry(
+    val level: Int = 4, // 0=PANIC,1=FATAL,2=ERROR,3=WARN,4=INFO,5=DEBUG,6=TRACE
+    val message: String = "",
+)
+
+data class DaemonLogBatchPayload(
+    val messages: List<DaemonLogEntry> = emptyList(),
+    val reset: Boolean = false,
+)
+
 data class DaemonProcessInfo(
     val processId: Int = 0,
     val userId: Int = -1,
@@ -758,6 +795,158 @@ object DaemonProto {
         writeStringField(out, 1, endpointTag)
         writeStringField(out, 2, challengeID)
         return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** STUNTestRequest { string server = 1; string outboundTag = 2; } */
+    fun buildSTUNTestRequest(server: String, outboundTag: String = ""): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, server)
+        writeStringField(out, 2, outboundTag)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** STUNTestProgress */
+    fun parseSTUNTestProgress(bytes: ByteArray): STUNTestProgressPayload {
+        val reader = ProtoWireReader(bytes)
+        var phase = 0
+        var externalAddr = ""
+        var latencyMs = 0
+        var natMapping = 0
+        var natFiltering = 0
+        var isFinal = false
+        var error = ""
+        var natTypeSupported = false
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) phase = reader.readVarint().toInt() else reader.skip(wire)
+                2 -> if (wire == 2) externalAddr = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 0) latencyMs = reader.readVarint().toInt() else reader.skip(wire)
+                4 -> if (wire == 0) natMapping = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == 0) natFiltering = reader.readVarint().toInt() else reader.skip(wire)
+                6 -> if (wire == 0) isFinal = reader.readVarint() != 0L else reader.skip(wire)
+                7 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                8 -> if (wire == 0) natTypeSupported = reader.readVarint() != 0L else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return STUNTestProgressPayload(
+            phase = phase,
+            externalAddr = externalAddr,
+            latencyMs = latencyMs,
+            natMapping = natMapping,
+            natFiltering = natFiltering,
+            isFinal = isFinal,
+            error = error,
+            natTypeSupported = natTypeSupported,
+        )
+    }
+
+    /** NetworkQualityTestRequest { string configURL = 1; string outboundTag = 2; bool serial = 3; int32 maxRuntimeSeconds = 4; bool http3 = 5; } */
+    fun buildNetworkQualityTestRequest(
+        configURL: String,
+        outboundTag: String = "",
+        serial: Boolean = false,
+        maxRuntimeSeconds: Int = 20,
+        http3: Boolean = false,
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, configURL)
+        writeStringField(out, 2, outboundTag)
+        if (serial) {
+            writeVarint(out, ((3 shl 3) or 0).toLong())
+            writeVarint(out, 1L)
+        }
+        if (maxRuntimeSeconds > 0) {
+            writeVarint(out, ((4 shl 3) or 0).toLong())
+            writeVarint(out, maxRuntimeSeconds.toLong())
+        }
+        if (http3) {
+            writeVarint(out, ((5 shl 3) or 0).toLong())
+            writeVarint(out, 1L)
+        }
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** NetworkQualityTestProgress */
+    fun parseNetworkQualityProgress(bytes: ByteArray): NetworkQualityProgressPayload {
+        val reader = ProtoWireReader(bytes)
+        var phase = 0
+        var downloadCapacity = 0L
+        var uploadCapacity = 0L
+        var downloadRPM = 0
+        var uploadRPM = 0
+        var idleLatencyMs = 0
+        var elapsedMs = 0L
+        var isFinal = false
+        var error = ""
+        var downloadCapacityAccuracy = 0
+        var uploadCapacityAccuracy = 0
+        var downloadRPMAccuracy = 0
+        var uploadRPMAccuracy = 0
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 0) phase = reader.readVarint().toInt() else reader.skip(wire)
+                2 -> if (wire == 0) downloadCapacity = reader.readVarint() else reader.skip(wire)
+                3 -> if (wire == 0) uploadCapacity = reader.readVarint() else reader.skip(wire)
+                4 -> if (wire == 0) downloadRPM = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == 0) uploadRPM = reader.readVarint().toInt() else reader.skip(wire)
+                6 -> if (wire == 0) idleLatencyMs = reader.readVarint().toInt() else reader.skip(wire)
+                7 -> if (wire == 0) elapsedMs = reader.readVarint() else reader.skip(wire)
+                8 -> if (wire == 0) isFinal = reader.readVarint() != 0L else reader.skip(wire)
+                9 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                10 -> if (wire == 0) downloadCapacityAccuracy = reader.readVarint().toInt() else reader.skip(wire)
+                11 -> if (wire == 0) uploadCapacityAccuracy = reader.readVarint().toInt() else reader.skip(wire)
+                12 -> if (wire == 0) downloadRPMAccuracy = reader.readVarint().toInt() else reader.skip(wire)
+                13 -> if (wire == 0) uploadRPMAccuracy = reader.readVarint().toInt() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetworkQualityProgressPayload(
+            phase = phase,
+            downloadCapacity = downloadCapacity,
+            uploadCapacity = uploadCapacity,
+            downloadRPM = downloadRPM,
+            uploadRPM = uploadRPM,
+            idleLatencyMs = idleLatencyMs,
+            elapsedMs = elapsedMs,
+            isFinal = isFinal,
+            error = error,
+            downloadCapacityAccuracy = downloadCapacityAccuracy,
+            uploadCapacityAccuracy = uploadCapacityAccuracy,
+            downloadRPMAccuracy = downloadRPMAccuracy,
+            uploadRPMAccuracy = uploadRPMAccuracy,
+        )
+    }
+
+    /** Log { repeated Message messages = 1; bool reset = 2; message Message { LogLevel level = 1; string message = 2; } } */
+    fun parseLogBatch(bytes: ByteArray): DaemonLogBatchPayload {
+        val reader = ProtoWireReader(bytes)
+        val list = mutableListOf<DaemonLogEntry>()
+        var reset = false
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) {
+                    val msgReader = ProtoWireReader(reader.readBytes())
+                    var level = 4
+                    var message = ""
+                    while (msgReader.hasMore()) {
+                        val (mTag, mWire) = msgReader.readTag() ?: break
+                        when (mTag) {
+                            1 -> if (mWire == 0) level = msgReader.readVarint().toInt() else msgReader.skip(mWire)
+                            2 -> if (mWire == 2) message = msgReader.readString() else msgReader.skip(mWire)
+                            else -> msgReader.skip(mWire)
+                        }
+                    }
+                    list.add(DaemonLogEntry(level = level, message = message))
+                } else reader.skip(wire)
+                2 -> if (wire == 0) reset = reader.readVarint() != 0L else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return DaemonLogBatchPayload(messages = list, reset = reset)
     }
 
     /** SetTailscaleExitNodeRequest { string endpointTag = 1; string stableID = 2; } */
