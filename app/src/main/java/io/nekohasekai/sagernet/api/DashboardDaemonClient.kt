@@ -387,6 +387,11 @@ object DashboardDaemonClient {
 
     private fun resetDisconnectedState() {
         tailscaleEndpoints.value = emptyList()
+        runCatching {
+            io.nekohasekai.sagernet.bg.TailscaleNotificationWatcher.clearAll(
+                io.nekohasekai.sagernet.SagerNet.application
+            )
+        }
         openConnectEndpoints.value = emptyList()
         openVPNEndpoints.value = emptyList()
         liveUploadSpeed.value = 0L
@@ -514,7 +519,14 @@ object DashboardDaemonClient {
             assignCall = { tailscaleCall = it },
             onDataFrame = { buffer ->
                 try {
-                    tailscaleEndpoints.value = parseTailscaleStatusUpdate(buffer)
+                    val endpoints = parseTailscaleStatusUpdate(buffer)
+                    tailscaleEndpoints.value = endpoints
+                    runCatching {
+                        io.nekohasekai.sagernet.bg.TailscaleNotificationWatcher.onEndpointsUpdated(
+                            io.nekohasekai.sagernet.SagerNet.application,
+                            endpoints,
+                        )
+                    }
                 } catch (e: Exception) {
                     Logs.w("Failed to parse tailscale status: ${e.message}")
                 }
@@ -1891,6 +1903,87 @@ object DashboardDaemonClient {
             "daemon.StartedService/CancelTaildropReceiving",
             DaemonProto.buildCancelTaildropReceivingRequest(endpointTag, senderID, fileName),
         )
+
+    fun sendTaildropFiles(
+        endpointTag: String,
+        peerStableID: String,
+        files: List<Pair<TaildropOutgoingFileMeta, () -> java.io.InputStream>>,
+    ): Flow<TaildropSendProgressPayload> = flow {
+        val port = DataStore.effectiveDashboardPort()
+        if (port <= 0 || files.isEmpty()) return@flow
+        val body = object : okhttp3.RequestBody() {
+            override fun contentType() = "application/grpc-web".toMediaType()
+            override fun writeTo(sink: okio.BufferedSink) {
+                sink.write(
+                    DaemonProto.buildTaildropSendStartFrame(
+                        endpointTag = endpointTag,
+                        peerStableID = peerStableID,
+                        files = files.map { it.first },
+                    ),
+                )
+                sink.flush()
+                val buf = ByteArray(64 * 1024)
+                for ((_, openStream) in files) {
+                    openStream().use { input ->
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            sink.write(DaemonProto.buildTaildropFileChunkFrame(buf, 0, read))
+                            sink.flush()
+                        }
+                    }
+                    sink.write(DaemonProto.buildTaildropFileDoneFrame())
+                    sink.flush()
+                }
+            }
+        }
+        val request = Request.Builder()
+            .url("http://127.0.0.1:$port/daemon.StartedService/SendTaildropFiles")
+            .post(body)
+            .header("Content-Type", "application/grpc-web")
+            .header("X-Grpc-Web", "1")
+            .build()
+        val call = httpClient.newCall(request)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("SendTaildropFiles HTTP ${response.code}")
+                }
+                val stream = response.body?.byteStream() ?: return@use
+                val dis = DataInputStream(stream)
+                while (currentCoroutineContext().isActive) {
+                    val flag = dis.read()
+                    if (flag == -1) break
+                    val length = dis.readInt()
+                    if (length < 0 || length > 10 * 1024 * 1024) break
+                    val buffer = ByteArray(length)
+                    dis.readFully(buffer)
+                    if (flag == 0) {
+                        emit(DaemonProto.parseTaildropSendServerMessage(buffer))
+                    } else if ((flag and 0x80) != 0) {
+                        val trailers = String(buffer, Charsets.UTF_8)
+                        val grpcStatus = trailers.lineSequence()
+                            .firstOrNull { it.startsWith("grpc-status:", ignoreCase = true) }
+                            ?.substringAfter(':')?.trim()?.toIntOrNull()
+                        if (grpcStatus != null && grpcStatus != 0) {
+                            val grpcMsg = trailers.lineSequence()
+                                .firstOrNull { it.startsWith("grpc-message:", ignoreCase = true) }
+                                ?.substringAfter(':')?.trim().orEmpty()
+                            throw IllegalStateException(
+                                grpcMsg.ifEmpty { "Taildrop send failed (grpc-status=$grpcStatus)" },
+                            )
+                        }
+                        break
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            call.cancel()
+            throw e
+        } finally {
+            call.cancel()
+        }
+    }.flowOn(Dispatchers.IO)
 
     private fun <T> streamGrpcWebOnce(
         methodPath: String,
