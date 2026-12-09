@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceFragmentCompat
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.fmt.openvpn.OpenVPNBean
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
@@ -63,6 +64,15 @@ class OpenVPNSettingsActivity : ProfileSettingsActivity<OpenVPNBean>() {
         password.preference.apply {
             this as EditTextPreference
             summaryProvider = PasswordSummaryProvider
+        }
+
+        val updateControlWrapDirectionVisibility = { wrapType: String? ->
+            controlWrapDirection.preference.isVisible = wrapType == "tls_auth"
+        }
+        updateControlWrapDirectionVisibility(DataStore.profileCacheStore.getString("controlWrapType"))
+        controlWrapType.preference.setOnPreferenceChangeListener { _, newValue ->
+            updateControlWrapDirectionVisibility(newValue?.toString())
+            true
         }
     }
 }

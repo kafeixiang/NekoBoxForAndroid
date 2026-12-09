@@ -744,6 +744,11 @@
     <string-array name="utls_fingerprint_entry">
         <item></item>
         <item>chrome</item>
+        <item>chrome_psk</item>
+        <item>chrome_psk_shuffle</item>
+        <item>chrome_padding_psk_shuffle</item>
+        <item>chrome_pq</item>
+        <item>chrome_pq_psk</item>
         <item>firefox</item>
         <item>edge</item>
         <item>safari</item>

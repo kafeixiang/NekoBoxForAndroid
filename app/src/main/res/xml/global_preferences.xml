@@ -264,6 +264,18 @@
             app:title="@string/auto_switch_timeout_duration"
             app:useSimpleSummaryProvider="true" />
         <SwitchPreference
+            app:defaultValue="true"
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="enableNativeDashboard"
+            app:summary="@string/enable_native_dashboard_summary"
+            app:title="@string/enable_native_dashboard" />
+        <EditTextPreference
+            app:defaultValue="9095"
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="nativeDashboardPort"
+            app:title="@string/native_dashboard_port"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
             app:icon="@drawable/baseline_construction_24"
             app:key="enableClashAPI"
             app:summary="@string/enable_clash_api_summary"

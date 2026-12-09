@@ -258,6 +258,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var serverHysteriaDisableChromeParrot by profileCacheStore.boolean(Key.SERVER_HYSTERIA_DISABLE_CHROME_PARROT)
     var serverHysteriaBrutalDebug by profileCacheStore.boolean(Key.SERVER_HYSTERIA_BRUTAL_DEBUG)
     var serverHysteriaObfsType by profileCacheStore.string(Key.SERVER_HYSTERIA_OBFS_TYPE)
+    var serverHysteriaGeckoMin by profileCacheStore.stringToInt(Key.SERVER_HYSTERIA_GECKO_MIN) { 0 }
+    var serverHysteriaGeckoMax by profileCacheStore.stringToInt(Key.SERVER_HYSTERIA_GECKO_MAX) { 0 }
+    var serverMux by profileCacheStore.boolean(Key.SERVER_MUX)
+    var serverMuxConcurrency by profileCacheStore.stringToInt(Key.SERVER_MUX_CONCURRENCY) { 8 }
+    var serverTcpFastOpen by profileCacheStore.boolean(Key.SERVER_TCP_FAST_OPEN)
+    var serverQuicCongestionControl by profileCacheStore.string(Key.SERVER_QUIC_CONGESTION_CONTROL) { "bbr" }
+    var serverCertPublicKeySha256 by profileCacheStore.string(Key.SERVER_CERT_PUBLIC_KEY_SHA256)
     var serverHysteriaRealmEnabled by profileCacheStore.boolean(Key.SERVER_HYSTERIA_REALM_ENABLED)
     var serverHysteriaRealmServerURL by profileCacheStore.string(Key.SERVER_HYSTERIA_REALM_SERVER_URL)
     var serverHysteriaRealmToken by profileCacheStore.string(Key.SERVER_HYSTERIA_REALM_TOKEN)

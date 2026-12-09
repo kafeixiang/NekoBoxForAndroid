@@ -61,6 +61,16 @@
             app:key="serverHysteriaObfsType"
             app:title="@string/hysteria_obfs_type"
             app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:defaultValue="0"
+            app:key="serverHysteriaGeckoMin"
+            app:title="@string/gecko_min_packet_size"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:defaultValue="0"
+            app:key="serverHysteriaGeckoMax"
+            app:title="@string/gecko_max_packet_size"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory

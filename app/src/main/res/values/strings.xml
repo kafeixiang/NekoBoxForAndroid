@@ -1005,6 +1005,11 @@
     <string name="menu_native_dashboard">Dashboard</string>
     <string name="enable_native_dashboard">Enable Native Dashboard</string>
     <string name="enable_native_dashboard_summary">Provide sing-box API at 127.0.0.1:9095 and enable native dashboard (with Tailscale support)</string>
+    <string name="native_dashboard_port">Native Dashboard Port</string>
+    <string name="action_clone">Clone</string>
+    <string name="gecko_min_packet_size">Gecko Min Packet Size</string>
+    <string name="gecko_max_packet_size">Gecko Max Packet Size</string>
+    <string name="cert_public_key_sha256">Certificate Public Key SHA-256</string>
     <string name="switch_to_native_dashboard">Switch to Native Dashboard</string>
     <string name="switch_to_yacd_dashboard">Web Dashboard</string>
     <string name="action_reload_dashboard">Reload Page</string>

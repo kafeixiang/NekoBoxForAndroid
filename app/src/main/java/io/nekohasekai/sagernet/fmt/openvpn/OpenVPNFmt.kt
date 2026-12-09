@@ -263,3 +263,41 @@ fun buildSingBoxEndpointOpenVPNBean(bean: OpenVPNBean): SingBoxOptions.Endpoint_
         }
     }
 }
+
+private fun openVpnAnyToStringList(value: Any?): List<String> = when (value) {
+    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
+    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
+    else -> emptyList()
+}
+
+fun parseOpenVPNEndpoint(map: Map<String, Any?>): OpenVPNBean = OpenVPNBean().apply {
+    initializeDefaultValues()
+    name = map["tag"]?.toString().orEmpty()
+    serverAddress = map["server"]?.toString().orEmpty()
+    map["server_port"]?.toString()?.toIntOrNull()?.let { serverPort = it }
+    network = map["network"]?.toString().orEmpty().ifBlank { "udp" }
+    username = map["username"]?.toString().orEmpty()
+    password = map["password"]?.toString().orEmpty()
+    cipher = map["cipher"]?.toString().orEmpty()
+    dataCiphers = openVpnAnyToStringList(map["data_ciphers"]).joinToString("\n")
+    auth = map["auth"]?.toString().orEmpty()
+    compression = map["compression"]?.toString().orEmpty()
+    redirectGateway = map["redirect_gateway"]?.toString() == "true"
+    map["mtu"]?.toString()?.toIntOrNull()?.let { mtu = it }
+
+    val tls = map["tls"] as? Map<*, *> ?: return@apply
+    serverName = tls["server_name"]?.toString().orEmpty()
+    serverNameType = tls["server_name_type"]?.toString().orEmpty()
+    certificate = openVpnAnyToStringList(tls["certificate"]).joinToString("\n")
+    clientCertificate = openVpnAnyToStringList(tls["client_certificate"]).joinToString("\n")
+    clientKey = openVpnAnyToStringList(tls["client_key"]).joinToString("\n")
+    peerFingerprint = openVpnAnyToStringList(tls["peer_fingerprint"]).joinToString("\n")
+    remoteCertificateKU = openVpnAnyToStringList(tls["remote_certificate_ku"]).joinToString("\n")
+    remoteCertificateEKU = tls["remote_certificate_tls"]?.toString().orEmpty()
+        .ifBlank { tls["remote_certificate_eku"]?.toString().orEmpty() }
+
+    val controlWrap = tls["control_wrap"] as? Map<*, *> ?: return@apply
+    controlWrapType = controlWrap["type"]?.toString().orEmpty()
+    controlWrapKey = openVpnAnyToStringList(controlWrap["key"]).joinToString("\n")
+    controlWrapDirection = controlWrap["direction"]?.toString().orEmpty()
+}

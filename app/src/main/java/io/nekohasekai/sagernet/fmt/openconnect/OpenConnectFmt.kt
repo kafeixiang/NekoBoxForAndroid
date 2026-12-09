@@ -182,3 +182,50 @@ fun buildSingBoxEndpointOpenConnectBean(bean: OpenConnectBean): SingBoxOptions.E
         }
     }
 }
+
+private fun anyToStringList(value: Any?): List<String> = when (value) {
+    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
+    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
+    else -> emptyList()
+}
+
+fun parseOpenConnectEndpoint(map: Map<String, Any?>): OpenConnectBean = OpenConnectBean().apply {
+    initializeDefaultValues()
+    name = map["tag"]?.toString().orEmpty()
+    server = map["server"]?.toString().orEmpty()
+    flavor = map["flavor"]?.toString().orEmpty().ifBlank { "anyconnect" }
+    username = map["username"]?.toString().orEmpty()
+    password = map["password"]?.toString().orEmpty()
+    authGroup = map["auth_group"]?.toString().orEmpty()
+    reportedOS = map["reported_os"]?.toString().orEmpty()
+    userAgent = map["user_agent"]?.toString().orEmpty()
+    localHostname = map["local_hostname"]?.toString().orEmpty()
+    allowInsecureCrypto = map["allow_insecure_crypto"]?.toString() == "true"
+
+    (map["form_entries"] as? List<*>)?.let { entries ->
+        formEntries = entries.mapNotNull { raw ->
+            val entry = raw as? Map<*, *> ?: return@mapNotNull null
+            OpenConnectBean.FormEntry(
+                entry["form_id"]?.toString().orEmpty(),
+                entry["submission_key"]?.toString().orEmpty(),
+                entry["name"]?.toString().orEmpty(),
+                entry["value"]?.toString().orEmpty(),
+            )
+        }.toMutableList()
+    }
+
+    val tls = map["tls"] as? Map<*, *>
+    if (tls != null) {
+        tlsInsecure = tls["insecure"]?.toString() == "true"
+        tlsServerName = tls["server_name"]?.toString().orEmpty()
+        tlsPeerFingerprint = anyToStringList(tls["peer_fingerprint"]).joinToString("\n")
+        certificateAuthority = anyToStringList(tls["certificate_authority"]).joinToString("\n")
+        clientCertificate = anyToStringList(tls["client_certificate"]).joinToString("\n")
+        clientKey = anyToStringList(tls["client_key"]).joinToString("\n")
+        clientKeyPassword = tls["client_key_password"]?.toString().orEmpty()
+        mcaCertificate = anyToStringList(tls["mca_certificate"]).joinToString("\n")
+        mcaKey = anyToStringList(tls["mca_key"]).joinToString("\n")
+        mcaKeyPassword = tls["mca_key_password"]?.toString().orEmpty()
+    }
+    parseServerAddress()
+}

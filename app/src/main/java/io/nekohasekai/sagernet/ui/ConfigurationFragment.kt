@@ -2010,7 +2010,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
                 shareLayout.setOnClickListener {
                     val proxyEntity = entity
-                    if (!select && proxyEntity.type != ProxyEntity.TYPE_CHAIN && proxyEntity.type != ProxyEntity.TYPE_PROXY_SET) {
+                    if (!select) {
                         showShareMenu(it, proxyEntity)
                     }
                 }
@@ -2066,10 +2066,34 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
             }
 
+            private fun cloneProfile(proxyEntity: ProxyEntity) {
+                if (select) return
+                runOnDefaultDispatcher {
+                    try {
+                        val cloned = proxyEntity.requireBean().clone()
+                        if (cloned.name.isNotBlank()) {
+                            cloned.name = "${cloned.name} (Copy)"
+                        }
+                        ProfileManager.createProfile(proxyEntity.groupId, cloned)
+                        onMainDispatcher {
+                            (activity as? MainActivity)?.snackbar(R.string.action_clone)?.show()
+                        }
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                        onMainDispatcher {
+                            (activity as? MainActivity)?.snackbar(e.readableMessage)?.show()
+                        }
+                    }
+                }
+            }
+
             private fun showDoubleColumnMenu(anchor: View, proxyEntity: ProxyEntity) {
                 val popup = PopupMenu(requireContext(), anchor)
                 popup.menuInflater.inflate(R.menu.double_column_item_menu, popup.menu)
-                if (select) popup.menu.removeItem(R.id.action_delete)
+                if (select) {
+                    popup.menu.removeItem(R.id.action_clone)
+                    popup.menu.removeItem(R.id.action_delete)
+                }
                 popup.setOnMenuItemClickListener { menuItem ->
                     when (menuItem.itemId) {
                         R.id.action_edit -> {
@@ -2082,6 +2106,10 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
                         R.id.action_share -> {
                             showShareMenu(anchor, proxyEntity)
+                            true
+                        }
+                        R.id.action_clone -> {
+                            cloneProfile(proxyEntity)
                             true
                         }
                         R.id.action_delete -> {
@@ -2288,6 +2316,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                                 (parentFragment as ConfigurationFragment).exportConfig, cfg.second
                             )
                         }
+                        R.id.action_clone -> cloneProfile(entity)
                     }
                 } catch (e: Exception) {
                     Logs.w(e)

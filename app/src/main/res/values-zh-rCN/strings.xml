@@ -917,6 +917,11 @@
     <string name="menu_native_dashboard">仪表盘</string>
     <string name="enable_native_dashboard">启用原生仪表盘</string>
     <string name="enable_native_dashboard_summary">在 127.0.0.1:9095 提供 sing-box API 并启用原生仪表盘（含 Tailscale 状态与出口节点）</string>
+    <string name="native_dashboard_port">原生仪表盘端口</string>
+    <string name="action_clone">复制配置</string>
+    <string name="gecko_min_packet_size">Gecko 最小包长度</string>
+    <string name="gecko_max_packet_size">Gecko 最大包长度</string>
+    <string name="cert_public_key_sha256">证书公钥 SHA-256</string>
     <string name="switch_to_native_dashboard">切换至原生仪表盘</string>
     <string name="switch_to_yacd_dashboard">Web 仪表盘</string>
     <string name="action_reload_dashboard">重新加载页面</string>

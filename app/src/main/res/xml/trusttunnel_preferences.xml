@@ -37,6 +37,14 @@
             app:icon="@drawable/ic_action_settings"
             app:key="serverQuic"
             app:title="QUIC (HTTP/3)" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="bbr"
+            app:entries="@array/tuic_congestion_controller_value"
+            app:entryValues="@array/tuic_congestion_controller_value"
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="serverQuicCongestionControl"
+            app:title="@string/congestion_control"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreference
             app:icon="@drawable/ic_action_settings"
             app:key="serverHealthCheck"
@@ -50,6 +58,16 @@
             app:icon="@drawable/ic_baseline_vpn_key_24"
             app:key="serverCertificates"
             app:title="@string/certificates"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_fingerprint_24"
+            app:key="serverPinnedCertChainSha256"
+            app:title="@string/certificate_sha256"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_fingerprint_24"
+            app:key="serverCertPublicKeySha256"
+            app:title="@string/cert_public_key_sha256"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:defaultValue=""

@@ -22,8 +22,10 @@ import io.nekohasekai.sagernet.fmt.tor.parseTorOutbound
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.openconnect.looksLikeOpenConnectConfig
 import io.nekohasekai.sagernet.fmt.openconnect.parseOpenConnectConfig
+import io.nekohasekai.sagernet.fmt.openconnect.parseOpenConnectEndpoint
 import io.nekohasekai.sagernet.fmt.openvpn.looksLikeOpenVPNConfig
 import io.nekohasekai.sagernet.fmt.openvpn.parseOpenVPNConfig
+import io.nekohasekai.sagernet.fmt.openvpn.parseOpenVPNEndpoint
 import io.nekohasekai.sagernet.fmt.trojan_go.parseTrojanGo
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.v2ray.StandardV2RayBean
@@ -1233,6 +1235,63 @@ object RawUpdater : GroupUpdater() {
         return beans
     }
 
+    private fun jsonObjectToMap(obj: JSONObject): Map<String, Any?> {
+        val map = LinkedHashMap<String, Any?>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = obj.opt(k)
+            map[k] = when (v) {
+                JSONObject.NULL, null -> null
+                is JSONObject -> jsonObjectToMap(v)
+                is JSONArray -> jsonArrayToList(v)
+                else -> v
+            }
+        }
+        return map
+    }
+
+    private fun jsonArrayToList(arr: JSONArray): List<Any?> {
+        val list = ArrayList<Any?>(arr.length())
+        for (i in 0 until arr.length()) {
+            val v = arr.opt(i)
+            list.add(
+                when (v) {
+                    JSONObject.NULL, null -> null
+                    is JSONObject -> jsonObjectToMap(v)
+                    is JSONArray -> jsonArrayToList(v)
+                    else -> v
+                }
+            )
+        }
+        return list
+    }
+
+    private fun parseSingBoxOutboundOrEndpoint(it: JSONObject): AbstractBean {
+        val ty = it.getStr("type")?.lowercase().orEmpty()
+        val structured = runCatching {
+            when (ty) {
+                "tailscale" -> parseTailscaleEndpoint(jsonObjectToMap(it))
+                "openconnect" -> parseOpenConnectEndpoint(jsonObjectToMap(it))
+                "openvpn-client", "openvpn" -> parseOpenVPNEndpoint(jsonObjectToMap(it))
+                "tailcat" -> parseTailcatOutbound(jsonObjectToMap(it))
+                "tor" -> parseTorOutbound(jsonObjectToMap(it))
+                else -> null
+            }
+        }.getOrNull()
+        if (structured != null) {
+            return structured
+        }
+        return ConfigBean().apply {
+            applyDefaultValues()
+            type = 1
+            config = it.toStringPretty()
+            name = it.getStr("tag")
+            (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
+            (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
+        }
+    }
+
     fun parseJSON(json: Any): List<AbstractBean> {
         val proxies = ArrayList<AbstractBean>()
 
@@ -1268,16 +1327,7 @@ object RawUpdater : GroupUpdater() {
                                 } else {
                                     it
                                 }
-                            }.mapTo(result) {
-                                ConfigBean().apply {
-                                    applyDefaultValues()
-                                    type = 1
-                                    config = it.toStringPretty()
-                                    name = it.getStr("tag")
-                                    (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
-                                    (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
-                                }
-                            }
+                            }.mapTo(result) { parseSingBoxOutboundOrEndpoint(it) }
                     }
                     if (json.has("endpoints")) {
                         json.getJSONArray("endpoints")
@@ -1285,16 +1335,7 @@ object RawUpdater : GroupUpdater() {
                             .mapNotNull {
                                 val ty = it.getStr("type")
                                 if (ty == null || ty == "") null else it
-                            }.mapTo(result) {
-                                ConfigBean().apply {
-                                    applyDefaultValues()
-                                    type = 1
-                                    config = it.toStringPretty()
-                                    name = it.getStr("tag")
-                                    (it.getStr("server") ?: it.getStr("remote_addr"))?.takeIf { s -> s.isNotBlank() }?.let { s -> serverAddress = s }
-                                    (it.getIntNya("server_port") ?: it.getIntNya("port"))?.takeIf { p -> p > 0 }?.let { p -> serverPort = p }
-                                }
-                            }
+                            }.mapTo(result) { parseSingBoxOutboundOrEndpoint(it) }
                     }
                     return result
                 }

@@ -69,6 +69,15 @@ class OpenConnectSettingsActivity : ProfileSettingsActivity<OpenConnectBean>() {
             summaryProvider = PasswordSummaryProvider
         }
 
+        val updateReportedOsVisibility = { flavorValue: String? ->
+            reportedOS.preference.isVisible = flavorValue == "pulse"
+        }
+        updateReportedOsVisibility(DataStore.profileCacheStore.getString("flavor"))
+        flavor.preference.setOnPreferenceChangeListener { _, newValue ->
+            updateReportedOsVisibility(newValue?.toString())
+            true
+        }
+
         val authCategory = findPreference<PreferenceCategory>("category_openconnect_auth")
         val currentBean = (proxyEntity?.requireBean() as? OpenConnectBean)
         if (currentBean?.formEntries?.isNotEmpty() == true) {

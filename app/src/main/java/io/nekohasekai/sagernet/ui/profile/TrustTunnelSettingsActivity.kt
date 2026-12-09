@@ -3,11 +3,14 @@ package io.nekohasekai.sagernet.ui.profile
 import android.os.Bundle
 import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreference
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.fmt.trusttunnel.TrustTunnelBean
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
+import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
 
@@ -21,9 +24,12 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
         DataStore.serverPassword = password
         DataStore.serverSNI = sni
         DataStore.serverQuic = quic ?: false
+        DataStore.serverQuicCongestionControl = quicCongestionControl ?: "bbr"
         DataStore.serverHealthCheck = healthCheck ?: false
         DataStore.serverALPN = alpn
         DataStore.serverCertificates = certificates
+        DataStore.serverPinnedCertChainSha256 = certificateSha256 ?: ""
+        DataStore.serverCertPublicKeySha256 = certPublicKeySha256 ?: ""
         DataStore.serverUtlsFingerprint = utlsFingerprint ?: ""
         DataStore.serverAllowInsecure = allowInsecure ?: false
     }
@@ -36,9 +42,12 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
         password = DataStore.serverPassword
         sni = DataStore.serverSNI
         quic = DataStore.serverQuic
+        quicCongestionControl = DataStore.serverQuicCongestionControl
         healthCheck = DataStore.serverHealthCheck
         alpn = DataStore.serverALPN
         certificates = DataStore.serverCertificates
+        certificateSha256 = DataStore.serverPinnedCertChainSha256
+        certPublicKeySha256 = DataStore.serverCertPublicKeySha256
         utlsFingerprint = DataStore.serverUtlsFingerprint
         allowInsecure = DataStore.serverAllowInsecure
     }
@@ -49,8 +58,18 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
     ) {
         addPreferencesFromResource(R.xml.trusttunnel_preferences)
 
+        findPreference<EditTextPreference>(Key.SERVER_PORT)!!.apply {
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
+        }
         findPreference<EditTextPreference>(Key.SERVER_PASSWORD)!!.apply {
             summaryProvider = PasswordSummaryProvider
+        }
+        val quicPref = findPreference<SwitchPreference>(Key.SERVER_QUIC)
+        val quicCcPref = findPreference<SimpleMenuPreference>(Key.SERVER_QUIC_CONGESTION_CONTROL)
+        quicCcPref?.isVisible = DataStore.serverQuic
+        quicPref?.setOnPreferenceChangeListener { _, newValue ->
+            quicCcPref?.isVisible = newValue as Boolean
+            true
         }
     }
 }
