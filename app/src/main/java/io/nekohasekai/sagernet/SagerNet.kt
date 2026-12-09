@@ -185,6 +185,10 @@ class SagerNet : Application(),
                             "connection-test",
                             application.getText(R.string.connection_test),
                             NotificationManager.IMPORTANCE_DEFAULT
+                        ), NotificationChannel(
+                            "service-tailscale",
+                            application.getText(R.string.tailscale_notif_channel),
+                            NotificationManager.IMPORTANCE_DEFAULT
                         )
                     )
                 )

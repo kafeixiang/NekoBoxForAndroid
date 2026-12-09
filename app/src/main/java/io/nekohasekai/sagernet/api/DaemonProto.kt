@@ -76,6 +76,18 @@ data class TaildropDownloadChunkPayload(
     val data: ByteArray = ByteArray(0),
 )
 
+data class TaildropOutgoingFileMeta(
+    val name: String,
+    val size: Long,
+)
+
+data class TaildropSendProgressPayload(
+    val fileIndex: Int = -1,
+    val sentBytes: Long = 0L,
+    val fileCompleted: Boolean = false,
+    val receivedBytes: Long = 0L,
+)
+
 data class OpenConnectAuthFormChoice(
     val value: String = "",
     val label: String = "",
@@ -591,6 +603,91 @@ object DaemonProto {
             }
         }
         return TaildropDownloadChunkPayload(size, data)
+    }
+
+    /**
+     * TaildropSendClientMessage { oneof { TaildropSendStart start = 1; } }
+     * TaildropSendStart { string endpointTag = 1; string peerStableID = 2; repeated TaildropOutgoingFile files = 3; }
+     * TaildropOutgoingFile { string name = 1; int64 size = 2; }
+     */
+    fun buildTaildropSendStartFrame(
+        endpointTag: String,
+        peerStableID: String,
+        files: List<TaildropOutgoingFileMeta>,
+    ): ByteArray {
+        val startOut = ByteArrayOutputStream()
+        writeStringField(startOut, 1, endpointTag)
+        writeStringField(startOut, 2, peerStableID)
+        for (file in files) {
+            val fOut = ByteArrayOutputStream()
+            writeStringField(fOut, 1, file.name)
+            if (file.size > 0L) {
+                writeVarint(fOut, ((2 shl 3) or 0).toLong())
+                writeVarint(fOut, file.size)
+            }
+            writeBytesField(startOut, 3, fOut.toByteArray())
+        }
+        val msgOut = ByteArrayOutputStream()
+        writeBytesField(msgOut, 1, startOut.toByteArray())
+        return wrapGrpcWebFrame(msgOut.toByteArray())
+    }
+
+    /** TaildropSendClientMessage { oneof { TaildropFileChunk chunk = 2; } } where TaildropFileChunk { bytes data = 1; } */
+    fun buildTaildropFileChunkFrame(
+        data: ByteArray,
+        offset: Int = 0,
+        length: Int = data.size,
+    ): ByteArray {
+        val slice = if (offset == 0 && length == data.size) data else data.copyOfRange(offset, offset + length)
+        val chunkOut = ByteArrayOutputStream(slice.size + 8)
+        writeBytesField(chunkOut, 1, slice)
+        val msgOut = ByteArrayOutputStream(chunkOut.size() + 8)
+        writeBytesField(msgOut, 2, chunkOut.toByteArray())
+        return wrapGrpcWebFrame(msgOut.toByteArray())
+    }
+
+    /** TaildropSendClientMessage { oneof { TaildropFileDone fileDone = 3; } } */
+    fun buildTaildropFileDoneFrame(): ByteArray {
+        val msgOut = ByteArrayOutputStream(4)
+        // field 3, wire type 2 (empty length-delimited TaildropFileDone)
+        msgOut.write((3 shl 3) or 2)
+        msgOut.write(0)
+        return wrapGrpcWebFrame(msgOut.toByteArray())
+    }
+
+    /** TaildropSendServerMessage { oneof { TaildropSendProgress progress = 1; int64 receivedBytes = 2; } } */
+    fun parseTaildropSendServerMessage(bytes: ByteArray): TaildropSendProgressPayload {
+        val reader = ProtoWireReader(bytes)
+        var fileIndex = -1
+        var sentBytes = 0L
+        var fileCompleted = false
+        var receivedBytes = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) {
+                    val pr = ProtoWireReader(reader.readBytes())
+                    fileIndex = 0
+                    while (pr.hasMore()) {
+                        val (pTag, pWire) = pr.readTag() ?: break
+                        when (pTag) {
+                            1 -> if (pWire == 0) fileIndex = pr.readVarint().toInt() else pr.skip(pWire)
+                            2 -> if (pWire == 0) sentBytes = pr.readVarint() else pr.skip(pWire)
+                            3 -> if (pWire == 0) fileCompleted = pr.readVarint() != 0L else pr.skip(pWire)
+                            else -> pr.skip(pWire)
+                        }
+                    }
+                } else reader.skip(wire)
+                2 -> if (wire == 0) receivedBytes = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return TaildropSendProgressPayload(
+            fileIndex = fileIndex,
+            sentBytes = sentBytes,
+            fileCompleted = fileCompleted,
+            receivedBytes = receivedBytes,
+        )
     }
 
     fun parseOpenConnectAuthChallenge(bytes: ByteArray): OpenConnectAuthChallenge {

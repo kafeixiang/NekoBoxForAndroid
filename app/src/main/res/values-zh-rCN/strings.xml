@@ -941,6 +941,13 @@
     <string name="tailscale_exit_node_none">无 (直连)</string>
     <string name="tailscale_copied">已复制授权链接到剪贴板</string>
     <string name="tailscale_logout_confirm">确定要从 Tailscale 登出此节点吗？</string>
+    <string name="tailscale_send_files">发送文件 (Taildrop)</string>
+    <string name="tailscale_send_files_hint">选择一个或多个文件通过 Taildrop 发送到此设备</string>
+    <string name="tailscale_sending_files">正在发送 %1$s (%2$d/%3$d)…</string>
+    <string name="tailscale_send_complete">已成功发送 %1$d 个文件</string>
+    <string name="tailscale_notif_channel">Tailscale 通知</string>
+    <string name="tailscale_notif_needs_login">需要网页授权登录 — 点击前往</string>
+    <string name="tailscale_notif_files_received">通过 Taildrop 收到 %1$d 个新文件</string>
     <string name="card_live_speed">实时速率</string>
     <string name="card_traffic_stats">流量统计</string>
     <string name="card_system_stats">核心状态</string>

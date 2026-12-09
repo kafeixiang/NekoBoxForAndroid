@@ -1029,6 +1029,13 @@
     <string name="tailscale_exit_node_none">None (Direct)</string>
     <string name="tailscale_copied">Auth URL copied to clipboard</string>
     <string name="tailscale_logout_confirm">Are you sure you want to log out this node from Tailscale?</string>
+    <string name="tailscale_send_files">Send Files (Taildrop)</string>
+    <string name="tailscale_send_files_hint">Select one or more files to send to this device via Taildrop</string>
+    <string name="tailscale_sending_files">Sending %1$s (%2$d/%3$d)…</string>
+    <string name="tailscale_send_complete">Sent %1$d file(s) successfully</string>
+    <string name="tailscale_notif_channel">Tailscale Alerts</string>
+    <string name="tailscale_notif_needs_login">Authorization required — tap to sign in</string>
+    <string name="tailscale_notif_files_received">Received %1$d new file(s) via Taildrop</string>
     <string name="card_live_speed">Live Speed</string>
     <string name="card_traffic_stats">Traffic Statistics</string>
     <string name="card_system_stats">Core Status</string>

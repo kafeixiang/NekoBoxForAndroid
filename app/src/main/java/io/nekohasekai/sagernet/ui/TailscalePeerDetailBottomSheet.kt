@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
@@ -16,6 +18,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -26,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
+import io.nekohasekai.sagernet.api.TaildropOutgoingFileMeta
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
 import io.nekohasekai.sagernet.api.TailscalePeer
 import io.nekohasekai.sagernet.api.TailscalePingResponsePayload
@@ -70,6 +74,16 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
     private var pingJob: Job? = null
     private var isPingRunning = false
     private var currentPingTargetIp: String? = null
+    private var sendFilesJob: Job? = null
+    private var currentPeerStableId: String = ""
+
+    private val pickFilesLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (!uris.isNullOrEmpty()) {
+            startSendTaildropFiles(uris)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +113,16 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
                 if (!ip.isNullOrEmpty()) {
                     startPing(ip)
                 }
+            }
+        }
+        binding.btnSendTaildropFiles.setOnClickListener {
+            if (sendFilesJob?.isActive == true) {
+                sendFilesJob?.cancel()
+                sendFilesJob = null
+                binding.btnSendTaildropFiles.setText(R.string.tailscale_send_files)
+                binding.tvTaildropSendStatus.setText(R.string.tailscale_send_files_hint)
+            } else if (currentPeerStableId.isNotEmpty()) {
+                pickFilesLauncher.launch(arrayOf("*/*"))
             }
         }
 
@@ -195,6 +219,7 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
 
         // 3. Ping card (remote peers only, matching HUSI)
         currentPingTargetIp = peer.tailscaleIps.firstOrNull()
+        currentPeerStableId = peer.stableID
         if (!isSelf) {
             binding.cardPing.visibility = View.VISIBLE
             binding.btnTogglePing.isEnabled = isPingRunning || !currentPingTargetIp.isNullOrEmpty()
@@ -205,6 +230,10 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
             binding.cardPing.visibility = View.GONE
             if (isPingRunning) stopPing()
         }
+
+        // 3b. Taildrop Send Files card (remote peers with canReceiveFiles && ep.canShareFiles)
+        val canSendFiles = !isSelf && peer.canReceiveFiles && ep.canShareFiles && peer.stableID.isNotEmpty()
+        binding.cardTaildropSend.visibility = if (canSendFiles) View.VISIBLE else View.GONE
 
         // 4. Details group (OS, Key Expiry, Last Seen, Rx/Tx, Badges)
         val detailsContainer = binding.layoutDetailsContainer
@@ -310,6 +339,9 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
         isPingRunning = true
         binding.btnTogglePing.text = getString(R.string.tailscale_ping_stop)
         binding.layoutPingResult.visibility = View.GONE
+        binding.viewPingSparkline.clear()
+        binding.viewPingSparkline.visibility = View.GONE
+        binding.tvPingStats.visibility = View.GONE
         binding.tvPingStatus.visibility = View.VISIBLE
         binding.tvPingStatus.text = getString(R.string.tailscale_ping_connecting)
         binding.tvPingDetails.visibility = View.GONE
@@ -364,6 +396,20 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
         binding.tvPingStatus.visibility = View.GONE
         binding.layoutPingResult.visibility = View.VISIBLE
         binding.tvPingLatency.text = "${resp.latencyMs.roundToInt()} ms"
+
+        val stats = binding.viewPingSparkline.addSample(resp.latencyMs)
+        binding.viewPingSparkline.visibility = View.VISIBLE
+        if (stats != null) {
+            binding.tvPingStats.visibility = View.VISIBLE
+            binding.tvPingStats.text = String.format(
+                Locale.US,
+                "Min %.1f ms · Avg %.1f ms · Max %.1f ms (%d)",
+                stats.minMs,
+                stats.avgMs,
+                stats.maxMs,
+                stats.count,
+            )
+        }
 
         val (pathLabel, pathColor) = when {
             resp.isDirect -> getString(R.string.tailscale_ping_direct) to R.color.material_green_500
@@ -515,8 +561,68 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
 
     private fun dpToPx(dp: Int): Int = (dp * resources.displayMetrics.density).toInt()
 
+    private fun startSendTaildropFiles(uris: List<Uri>) {
+        val ctx = context ?: return
+        val stableId = currentPeerStableId
+        if (stableId.isEmpty()) return
+        val cr = ctx.contentResolver
+        val fileEntries = uris.mapNotNull { uri ->
+            var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+            var size = 0L
+            cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0) c.getString(nameIdx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                    if (sizeIdx >= 0 && !c.isNull(sizeIdx)) size = c.getLong(sizeIdx)
+                }
+            }
+            val meta = TaildropOutgoingFileMeta(name = displayName, size = size)
+            meta to { cr.openInputStream(uri) ?: error("Cannot open $displayName") }
+        }
+        if (fileEntries.isEmpty()) return
+
+        sendFilesJob?.cancel()
+        binding.btnSendTaildropFiles.setText(R.string.stop)
+        binding.tvTaildropSendStatus.text = getString(
+            R.string.tailscale_sending_files,
+            fileEntries.first().first.name,
+            1,
+            fileEntries.size,
+        )
+
+        sendFilesJob = viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                DashboardDaemonClient.sendTaildropFiles(endpointTag, stableId, fileEntries).collect { progress ->
+                    if (_binding == null) return@collect
+                    if (progress.fileIndex in fileEntries.indices) {
+                        val meta = fileEntries[progress.fileIndex].first
+                        val pct = if (meta.size > 0L) ((progress.sentBytes * 100) / meta.size).coerceIn(0, 100) else 0
+                        binding.tvTaildropSendStatus.text = "${meta.name} (${progress.fileIndex + 1}/${fileEntries.size}) · $pct%"
+                    }
+                }
+                if (_binding != null) {
+                    binding.tvTaildropSendStatus.text = getString(R.string.tailscale_send_complete, fileEntries.size)
+                    Snackbar.make(binding.root, getString(R.string.tailscale_send_complete, fileEntries.size), Snackbar.LENGTH_SHORT).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (_binding != null) {
+                    binding.tvTaildropSendStatus.text = e.localizedMessage ?: getString(R.string.error_title)
+                }
+            } finally {
+                if (_binding != null) {
+                    binding.btnSendTaildropFiles.setText(R.string.tailscale_send_files)
+                }
+            }
+        }
+    }
+
     override fun onDestroyView() {
         stopPing()
+        sendFilesJob?.cancel()
+        sendFilesJob = null
         super.onDestroyView()
         _binding = null
     }
