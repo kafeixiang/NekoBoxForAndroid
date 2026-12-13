@@ -212,7 +212,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
             card.strokeColor = p.cardStroke
             card.strokeWidth = strokePx
             card.cardElevation = 0f
-            card.setCardBackgroundColor(if (card == b.cardProxySpeed) p.cardTintedBg else p.cardBg)
+            card.setCardBackgroundColor(p.cardBg)
         }
 
         // Speed cards & charts

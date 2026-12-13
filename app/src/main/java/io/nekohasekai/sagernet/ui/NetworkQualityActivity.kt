@@ -187,7 +187,7 @@ class NetworkQualityActivity : ThemedActivity() {
 
         setSupportActionBar(findViewById(R.id.toolbar))
         supportActionBar?.apply {
-            title = "网络质量测速 (Network Quality)"
+            setTitle(R.string.network_quality_test)
             setDisplayHomeAsUpEnabled(true)
             setHomeAsUpIndicator(R.drawable.baseline_arrow_back_24)
         }

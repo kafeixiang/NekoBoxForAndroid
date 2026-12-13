@@ -969,6 +969,8 @@
     <string name="tailscale_notif_channel">Tailscale 通知</string>
     <string name="tailscale_notif_needs_login">需要网页授权登录 — 点击前往</string>
     <string name="tailscale_notif_files_received">通过 Taildrop 收到 %1$d 个新文件</string>
+    <string name="network_quality_test">网络质量测速</string>
+    <string name="network_quality_test_summary">通过内核执行上下行吞吐量、空闲延迟与缓冲膨胀响应 (RPM) 测试，支持指定出站与 HTTP/3。</string>
     <string name="card_live_speed">实时速率</string>
     <string name="card_traffic_stats">流量统计</string>
     <string name="card_system_stats">核心状态</string>

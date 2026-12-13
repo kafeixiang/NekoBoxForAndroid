@@ -86,14 +86,14 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="网络质量测速 (Network Quality)"
+                    android:text="@string/network_quality_test"
                     android:textAppearance="?attr/textAppearanceHeadline6" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="通过内核执行上下行吞吐量、空闲延迟与缓冲膨胀响应 (RPM) 测试，支持指定出站与 HTTP/3。"
+                    android:text="@string/network_quality_test_summary"
                     android:textAppearance="?attr/textAppearanceBody2"
                     android:textColor="?android:attr/textColorSecondary" />
 

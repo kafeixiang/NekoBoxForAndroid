@@ -1061,6 +1061,8 @@
     <string name="tailscale_notif_channel">Tailscale Alerts</string>
     <string name="tailscale_notif_needs_login">Authorization required — tap to sign in</string>
     <string name="tailscale_notif_files_received">Received %1$d new file(s) via Taildrop</string>
+    <string name="network_quality_test">Network Quality</string>
+    <string name="network_quality_test_summary">Measure download/upload throughput, idle latency, and responsiveness (RPM) via core, with outbound and HTTP/3 options.</string>
     <string name="card_live_speed">Live Speed</string>
     <string name="card_traffic_stats">Traffic Statistics</string>
     <string name="card_system_stats">Core Status</string>

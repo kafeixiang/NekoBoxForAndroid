@@ -240,7 +240,8 @@ fun buildConfig(
                             }
                         }
                         DataStore.activeClashPort = selectedClashPort
-                        default_mode = DataStore.clashMode.ifBlank { "Rule" }
+                        // Match HUSI: default to Rule so only enabled clash_mode routing rules appear in modeList
+                        default_mode = "Rule"
                         access_control_allow_origin = listOf("*")
                         access_control_allow_private_network = true
                     }
@@ -856,17 +857,7 @@ fun buildConfig(
             tagMap[key] = buildChain(key, p)
         }
 
-        // Clash mode global/direct route rules
-        if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard)) {
-            route.rules.add(Rule_DefaultOptions().apply {
-                clash_mode = "Global"
-                outbound = mainTag
-            })
-            route.rules.add(Rule_DefaultOptions().apply {
-                clash_mode = "Direct"
-                outbound = TAG_DIRECT
-            })
-        }
+        // Match HUSI: Clash mode rules are controlled solely by user routing rules (disabled by default in Route)
 
         // apply user rules
         for (rule in extraRules) {
@@ -1164,18 +1155,6 @@ fun buildConfig(
 
         dns.final_ = if (forTest) "dns-direct" else "dns-remote"
         dns.strategy = if (forTest) directDnsStrategy else remoteDnsStrategy
-
-        // Clash mode DNS rules
-        if (!forTest && (DataStore.enableClashAPI || DataStore.enableNativeDashboard)) {
-            dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                clash_mode = "Global"
-                server = "dns-remote"
-            })
-            dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                clash_mode = "Direct"
-                server = "dns-direct"
-            })
-        }
 
         // VPN push DNS (Tailscale / OpenConnect / OpenVPN) must take priority over Clash mode rules (1:1 HUSI)
         if (!forTest) {
