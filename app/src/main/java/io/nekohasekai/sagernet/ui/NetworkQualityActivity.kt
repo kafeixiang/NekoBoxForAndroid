@@ -72,7 +72,12 @@ class NetworkQualityActivity : ThemedActivity() {
             )
         }
 
-        val appbar = layoutInflater.inflate(R.layout.layout_appbar, root, false)
+        val appbar = layoutInflater.inflate(R.layout.layout_appbar, root, false).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
         root.addView(appbar)
 
         val content = LinearLayout(this).apply {

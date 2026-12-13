@@ -3,6 +3,7 @@ package io.nekohasekai.sagernet
 import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.NetworkQualityProgressPayload
 import io.nekohasekai.sagernet.api.STUNTestProgressPayload
+import io.nekohasekai.sagernet.ui.LogcatFragment
 import io.nekohasekai.sagernet.ui.NetworkQualityActivity
 import io.nekohasekai.sagernet.ui.StunActivity
 import org.junit.Assert.assertEquals
@@ -161,5 +162,13 @@ class Batch5ToolsParityTest {
         val emptyBatch = DaemonProto.parseLogBatch(ByteArray(0))
         assertFalse(emptyBatch.reset)
         assertTrue(emptyBatch.messages.isEmpty())
+    }
+
+    @Test
+    fun logcatInfersLevelEvenWithAnsiColorCodes() {
+        assertEquals(2, LogcatFragment.inferLogLevel("\u001B[31mERROR\u001B[0m[0002] dial failed"))
+        assertEquals(3, LogcatFragment.inferLogLevel("\u001B[33mWARN\u001B[0m[0001] slow dns"))
+        assertEquals(4, LogcatFragment.inferLogLevel("\u001B[32mINFO\u001B[0m[0001] started"))
+        assertEquals(5, LogcatFragment.inferLogLevel("\u001B[36mDEBUG\u001B[0m[0001] sniffed"))
     }
 }

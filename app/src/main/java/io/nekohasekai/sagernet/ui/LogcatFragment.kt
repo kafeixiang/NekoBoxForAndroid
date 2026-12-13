@@ -134,22 +134,15 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         val raw = String(SendLog.getNekoLog(50 * 1024))
         entries.clear()
         for (line in raw.lines()) {
-            if (line.isBlank()) continue
-            entries.addLast(DaemonLogEntry(level = inferLevel(line), message = line))
+            val clean = ANSI_REGEX.replace(line, "")
+            if (clean.isBlank()) continue
+            entries.addLast(DaemonLogEntry(level = inferLevel(clean), message = clean))
             while (entries.size > maxEntries) entries.removeFirst()
         }
         renderEntries(autoScroll = true)
     }
 
-    private fun inferLevel(line: String): Int = when {
-        line.contains("FATAL[") || line.contains(" [Fatal]") || line.contains("PANIC[") -> 1
-        line.contains("ERROR[") || line.contains(" [Error]") -> 2
-        line.contains("WARN[") || line.contains(" [Warning]") -> 3
-        line.contains("INFO[") || line.contains(" [Info]") -> 4
-        line.contains("DEBUG[") || line.contains(" [Debug]") -> 5
-        line.contains("TRACE[") || line.contains(" [Trace]") -> 6
-        else -> 4
-    }
+    private fun inferLevel(line: String): Int = inferLogLevel(line)
 
     private fun colorForLevel(level: Int): Int = when (level) {
         0, 1, 2 -> Color.parseColor("#EF5350") // Panic / Fatal / Error -> Red
@@ -253,5 +246,18 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
 
     companion object {
         private val ANSI_REGEX = Regex("\u001B\\[[;\\d]*m")
+
+        internal fun inferLogLevel(rawLine: String): Int {
+            val line = ANSI_REGEX.replace(rawLine, "")
+            return when {
+                line.contains("FATAL[") || line.contains(" [Fatal]") || line.contains("PANIC[") -> 1
+                line.contains("ERROR[") || line.contains(" [Error]") -> 2
+                line.contains("WARN[") || line.contains(" [Warning]") -> 3
+                line.contains("INFO[") || line.contains(" [Info]") -> 4
+                line.contains("DEBUG[") || line.contains(" [Debug]") -> 5
+                line.contains("TRACE[") || line.contains(" [Trace]") -> 6
+                else -> 4
+            }
+        }
     }
 }
