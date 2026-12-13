@@ -27,6 +27,7 @@ import io.nekohasekai.sagernet.fmt.snell.SnellBean
 import io.nekohasekai.sagernet.fmt.snell.toUri
 import io.nekohasekai.sagernet.fmt.direct.DirectBean
 import io.nekohasekai.sagernet.fmt.direct.toUri
+import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.toUri
 import io.nekohasekai.sagernet.fmt.openconnect.toUri
@@ -112,6 +113,7 @@ data class ProxyEntity(
     var masqueBean: MASQUEBean? = null,
     var openvpnBean: OpenVPNBean? = null,
     var openconnectBean: OpenConnectBean? = null,
+    var ikev2Bean: IKEv2Bean? = null,
     var tailscaleBean: TailscaleBean? = null,
     var tailcatBean: TailcatBean? = null,
     var torBean: TorBean? = null,
@@ -147,6 +149,7 @@ data class ProxyEntity(
         const val TYPE_TAILCAT = 32
         const val TYPE_SHADOWQUIC = 33
         const val TYPE_PROXY_SET = 34
+        const val TYPE_IKEV2 = 35
 
         const val TYPE_CONFIG = 998
         const val TYPE_NEKO = 999
@@ -242,6 +245,7 @@ data class ProxyEntity(
             TYPE_MASQUE -> masqueBean = KryoConverters.masqueDeserialize(byteArray)
             TYPE_OPENVPN -> openvpnBean = KryoConverters.openvpnDeserialize(byteArray)
             TYPE_OPENCONNECT -> openconnectBean = KryoConverters.openconnectDeserialize(byteArray)
+            TYPE_IKEV2 -> ikev2Bean = KryoConverters.ikev2Deserialize(byteArray)
             TYPE_TAILSCALE -> tailscaleBean = KryoConverters.tailscaleDeserialize(byteArray)
             TYPE_TOR -> torBean = KryoConverters.torDeserialize(byteArray)
             TYPE_TRUST_TUNNEL -> trustTunnelBean = KryoConverters.trustTunnelDeserialize(byteArray)
@@ -277,6 +281,7 @@ data class ProxyEntity(
         TYPE_MASQUE -> "MASQUE"
         TYPE_OPENVPN -> "OpenVPN"
         TYPE_OPENCONNECT -> "OpenConnect"
+        TYPE_IKEV2 -> "IKEv2"
         TYPE_TAILSCALE -> "Tailscale"
         TYPE_TOR -> "Tor"
         TYPE_TRUST_TUNNEL -> "TrustTunnel"
@@ -346,9 +351,23 @@ data class ProxyEntity(
             "OpenVPN",
             openvpnBean?.network?.takeIf { it.isNotBlank() }?.uppercase(),
         )
+        TYPE_IKEV2 -> joinTypeParts(
+            "IKEv2",
+            when (ikev2Bean?.transport) {
+                IKEv2Bean.TRANSPORT_UDP -> "UDP"
+                IKEv2Bean.TRANSPORT_UDP_ENCAPSULATION -> "UDP-Encap"
+                IKEv2Bean.TRANSPORT_TCP -> "TCP"
+                else -> null
+            },
+        )
         TYPE_WG -> "WireGuard/UDP"
         TYPE_JUICITY -> "Juicity/QUIC"
-        TYPE_MASQUE -> "MASQUE/QUIC"
+        TYPE_MASQUE -> when {
+            masqueBean?.warp == true -> "MASQUE/WARP"
+            masqueBean?.httpVersion == 2 -> "MASQUE/H2"
+            masqueBean?.httpVersion == 1 -> "MASQUE/H1"
+            else -> "MASQUE/QUIC"
+        }
         TYPE_SSH -> "SSH/TCP"
         TYPE_CHAIN -> {
             val count = chainBean?.proxies?.size ?: 0
@@ -502,6 +521,7 @@ data class ProxyEntity(
             TYPE_MASQUE -> masqueBean
             TYPE_OPENVPN -> openvpnBean
             TYPE_OPENCONNECT -> openconnectBean
+            TYPE_IKEV2 -> ikev2Bean
             TYPE_TAILSCALE -> tailscaleBean
             TYPE_TOR -> torBean
             TYPE_TRUST_TUNNEL -> trustTunnelBean
@@ -529,6 +549,7 @@ data class ProxyEntity(
             is ConfigBean -> false
             is DirectBean -> false
             is OpenVPNBean -> false
+            is IKEv2Bean -> false
             is ProxySetBean -> false
             is OpenConnectBean -> true
             is TailscaleBean -> true
@@ -745,6 +766,7 @@ data class ProxyEntity(
         masqueBean = null
         openvpnBean = null
         openconnectBean = null
+        ikev2Bean = null
         tailscaleBean = null
         tailcatBean = null
         torBean = null
@@ -888,6 +910,11 @@ data class ProxyEntity(
                 openconnectBean = bean
             }
 
+            is IKEv2Bean -> {
+                type = TYPE_IKEV2
+                ikev2Bean = bean
+            }
+
             is TailscaleBean -> {
                 type = TYPE_TAILSCALE
                 tailscaleBean = bean
@@ -935,6 +962,7 @@ data class ProxyEntity(
                 TYPE_MASQUE -> MASQUESettingsActivity::class.java
                 TYPE_OPENVPN -> OpenVPNSettingsActivity::class.java
                 TYPE_OPENCONNECT -> OpenConnectSettingsActivity::class.java
+                TYPE_IKEV2 -> IKEv2SettingsActivity::class.java
                 TYPE_TAILSCALE -> TailscaleSettingsActivity::class.java
                 TYPE_TOR -> TorSettingsActivity::class.java
                 TYPE_TRUST_TUNNEL -> TrustTunnelSettingsActivity::class.java

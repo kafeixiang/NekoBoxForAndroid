@@ -138,7 +138,7 @@ abstract class GroupUpdater {
                     if (sni.isNullOrBlank()) sni = bean.serverAddress
                 }
                 is MASQUEBean -> {
-                    if (serverName.isNullOrBlank()) serverName = bean.serverAddress
+                    if (serverName.isNullOrBlank() && warp != true) serverName = bean.serverAddress
                 }
                 is OpenConnectBean -> {
                     if (tlsServerName.isNullOrBlank()) tlsServerName = bean.serverAddress

@@ -599,6 +599,8 @@
     <string name="masque_disable_version_fallback">禁用版本降级</string>
     <string name="masque_headers">自定义请求头</string>
     <string name="masque_path">路径模板</string>
+    <string name="masque_warp_mode">WARP 模式</string>
+    <string name="masque_warp_mode_summary">使用 Cloudflare WARP 协议及 HTTP/2 兼容设置</string>
 
     <!-- OpenVPN -->
     <string name="action_openvpn">OpenVPN</string>
@@ -628,6 +630,28 @@
     <string name="openconnect_user_agent">用户代理</string>
     <string name="openconnect_reported_os">上报操作系统</string>
     <string name="openconnect_local_hostname">本地主机名</string>
+
+    <!-- IKEv2 -->
+    <string name="ikev2_local_id">本地 ID</string>
+    <string name="ikev2_remote_id">远端 ID</string>
+    <string name="ikev2_authentication">认证</string>
+    <string name="ikev2_auth_type">认证方式</string>
+    <string name="ikev2_auth_psk">预共享密钥</string>
+    <string name="ikev2_auth_password">用户名与密码</string>
+    <string name="ikev2_auth_cert">客户端证书</string>
+    <string name="ikev2_pre_shared_key">预共享密钥</string>
+    <string name="ikev2_eap_tls_identity">EAP-TLS 身份</string>
+    <string name="ikev2_eap_tls_server_name">EAP-TLS 服务器名称</string>
+    <string name="ikev2_eap_tls_certificate">EAP-TLS CA 证书</string>
+    <string name="ikev2_transport">传输方式</string>
+    <string name="ikev2_transport_udp_encapsulation">UDP 封装</string>
+    <string name="ikev2_nat_traversal_port">NAT 穿透端口</string>
+    <string name="ikev2_tcp_fallback">TCP 回退</string>
+    <string name="ikev2_tcp_fallback_port">TCP 回退端口</string>
+    <string name="ikev2_post_quantum">后量子密钥交换</string>
+    <string name="ikev2_post_quantum_preferred">优先</string>
+    <string name="ikev2_post_quantum_required">强制</string>
+    <string name="ikev2_security_settings">安全设置</string>
     <string name="openconnect_allow_insecure_crypto">允许不安全密码套件</string>
     <string name="openconnect_tls_peer_fingerprint">TLS 对端证书指纹</string>
     <string name="openconnect_ca">CA 证书</string>

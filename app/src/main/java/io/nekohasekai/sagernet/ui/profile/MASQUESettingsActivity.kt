@@ -2,7 +2,6 @@ package io.nekohasekai.sagernet.ui.profile
 
 import android.os.Bundle
 import androidx.preference.EditTextPreference
-import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreference
 import io.nekohasekai.sagernet.R
@@ -12,6 +11,7 @@ import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import moe.matsuri.nb4a.proxy.PreferenceBinding
 import moe.matsuri.nb4a.proxy.PreferenceBindingManager
 import moe.matsuri.nb4a.proxy.Type
+import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 class MASQUESettingsActivity : ProfileSettingsActivity<MASQUEBean>() {
 
@@ -27,6 +27,8 @@ class MASQUESettingsActivity : ProfileSettingsActivity<MASQUEBean>() {
     private val headers = pbm.add(PreferenceBinding(Type.Text, "headers"))
     private val httpVersion = pbm.add(PreferenceBinding(Type.TextToInt, "httpVersion"))
     private val disableVersionFallback = pbm.add(PreferenceBinding(Type.Bool, "disableVersionFallback"))
+    private val warp = pbm.add(PreferenceBinding(Type.Bool, "warp"))
+    private val localAddress = pbm.add(PreferenceBinding(Type.Text, "localAddress"))
     private val mtu = pbm.add(PreferenceBinding(Type.TextToInt, "mtu"))
 
     private val enableTLS = pbm.add(PreferenceBinding(Type.Bool, "enableTLS"))
@@ -43,6 +45,11 @@ class MASQUESettingsActivity : ProfileSettingsActivity<MASQUEBean>() {
 
     override fun MASQUEBean.serialize() {
         pbm.fromCacheAll(this)
+        if (enableTLS != true) {
+            if ((httpVersion ?: 3) > 2) httpVersion = 2
+            disableVersionFallback = false
+            warp = false
+        }
     }
 
     override fun PreferenceFragmentCompat.createPreferences(
@@ -56,12 +63,19 @@ class MASQUESettingsActivity : ProfileSettingsActivity<MASQUEBean>() {
             this as EditTextPreference
             setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
         }
+        mtu.preference.apply {
+            this as EditTextPreference
+            setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
+        }
         password.preference.apply {
             this as EditTextPreference
             summaryProvider = PasswordSummaryProvider
         }
 
         val tlsPref = enableTLS.preference as SwitchPreference
+        val versionPref = httpVersion.preference as SimpleMenuPreference
+        val fallbackPref = disableVersionFallback.preference as SwitchPreference
+        val warpPref = warp.preference as SwitchPreference
         val sniPref = serverName.preference
         val alpnPref = alpn.preference
         val certPref = certificates.preference
@@ -69,19 +83,48 @@ class MASQUESettingsActivity : ProfileSettingsActivity<MASQUEBean>() {
         val disableSniPref = disableSNI.preference
         val utlsPref = utlsFingerprint.preference
 
-        fun updateTlsFields(enabled: Boolean) {
-            sniPref.isVisible = enabled
-            alpnPref.isVisible = enabled
-            certPref.isVisible = enabled
-            insecurePref.isVisible = enabled
-            disableSniPref.isVisible = enabled
-            utlsPref.isVisible = enabled
+        fun updateConstraints(tlsEnabled: Boolean, currentVersion: Int) {
+            sniPref.isVisible = tlsEnabled
+            alpnPref.isVisible = tlsEnabled
+            certPref.isVisible = tlsEnabled
+            insecurePref.isVisible = tlsEnabled
+            disableSniPref.isVisible = tlsEnabled
+            utlsPref.isVisible = tlsEnabled
+
+            var effectiveVersion = currentVersion
+            if (!tlsEnabled && effectiveVersion > 2) {
+                effectiveVersion = 2
+                versionPref.value = "2"
+            }
+
+            warpPref.isEnabled = tlsEnabled
+            if (!tlsEnabled && warpPref.isChecked) {
+                warpPref.isChecked = false
+            }
+
+            val allowFallbackToggle = tlsEnabled && effectiveVersion > 1
+            fallbackPref.isEnabled = allowFallbackToggle
+            if (!allowFallbackToggle && fallbackPref.isChecked) {
+                fallbackPref.isChecked = false
+            }
         }
 
-        updateTlsFields(tlsPref.isChecked)
+        updateConstraints(tlsPref.isChecked, versionPref.value?.toIntOrNull() ?: 3)
+
         tlsPref.setOnPreferenceChangeListener { _, newValue ->
-            updateTlsFields(newValue as Boolean)
+            val enabled = newValue as Boolean
+            updateConstraints(enabled, versionPref.value?.toIntOrNull() ?: 3)
             true
+        }
+        versionPref.setOnPreferenceChangeListener { _, newValue ->
+            val ver = newValue?.toString()?.toIntOrNull() ?: 3
+            if (!tlsPref.isChecked && ver > 2) {
+                updateConstraints(false, 2)
+                false
+            } else {
+                updateConstraints(tlsPref.isChecked, ver)
+                true
+            }
         }
     }
 

@@ -92,6 +92,7 @@ import io.nekohasekai.sagernet.ui.profile.ShadowQUICSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.MASQUESettingsActivity
 import io.nekohasekai.sagernet.ui.profile.OpenVPNSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.OpenConnectSettingsActivity
+import io.nekohasekai.sagernet.ui.profile.IKEv2SettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TailscaleSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TailcatSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TorSettingsActivity
@@ -604,6 +605,10 @@ class ConfigurationFragment @JvmOverloads constructor(
 
             R.id.action_new_openconnect -> {
                 startActivity(Intent(requireActivity(), OpenConnectSettingsActivity::class.java))
+            }
+
+            R.id.action_new_ikev2 -> {
+                startActivity(Intent(requireActivity(), IKEv2SettingsActivity::class.java))
             }
 
             R.id.action_new_tailscale -> {

@@ -11,9 +11,13 @@ import io.nekohasekai.sagernet.fmt.juicity.JuicityBean
 import io.nekohasekai.sagernet.fmt.juicity.buildSingBoxOutboundJuicityBean
 import io.nekohasekai.sagernet.fmt.juicity.parseJuicity
 import io.nekohasekai.sagernet.fmt.juicity.toUri
+import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean
+import io.nekohasekai.sagernet.fmt.ikev2.buildSingBoxEndpointIKEv2Bean
+import io.nekohasekai.sagernet.fmt.ikev2.parseIKEv2Endpoint
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.buildSingBoxEndpointMASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.parseMASQUE
+import io.nekohasekai.sagernet.fmt.masque.parseMASQUEEndpoint
 import io.nekohasekai.sagernet.fmt.masque.toUri
 import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowquic.buildSingBoxOutboundShadowQUICBean
@@ -818,6 +822,221 @@ class ProtocolValidityTest {
         val fromFormat = entities[0] as MASQUEBean
         assertEquals("masque.example.com", fromFormat.serverAddress)
         assertEquals(8443, fromFormat.serverPort)
+    }
+
+    @Test
+    fun testMASQUEWarpModeAndEndpointParsing() {
+        val link = "masque://engage.cloudflareclient.com:443?version=2&warp=1&address=172.16.0.2%2F32%2C2606%3A4700%3A110%3A%3A2%2F128#warp-masque"
+        val bean = parseMASQUE(link)
+
+        assertEquals(2, bean.httpVersion)
+        assertEquals(true, bean.warp)
+        assertEquals("172.16.0.2/32,2606:4700:110::2/128", bean.localAddress)
+
+        val endpoint = buildSingBoxEndpointMASQUEBean(bean)
+        assertEquals("masque-client", endpoint.type)
+        assertEquals("cf-connect-ip", endpoint.protocol)
+        assertEquals("/", endpoint.path)
+        assertEquals("plain", endpoint.http2_connect_mode)
+        assertEquals(false, endpoint.capsule_include_context_id)
+        assertEquals(listOf("172.16.0.2/32", "2606:4700:110::2/128"), endpoint.address)
+        assertEquals(listOf("cloudflareaccess.com"), endpoint.headers["Host"])
+        assertEquals(listOf("cf-connect-ip"), endpoint.headers["cf-connect-proto"])
+        assertEquals(listOf("false"), endpoint.headers["pq-enabled"])
+        assertNotNull(endpoint.tls)
+        assertEquals("consumer-masque.cloudflareclient.com", endpoint.tls.server_name)
+
+        // Custom headers / SNI / path override WARP defaults
+        val customWarp = bean.clone().apply {
+            path = "/custom"
+            serverName = "custom.sni.example"
+            headers = "host: custom.host.example\nX-Extra: val"
+        }
+        val customEp = buildSingBoxEndpointMASQUEBean(customWarp)
+        assertEquals("/custom", customEp.path)
+        assertEquals("custom.sni.example", customEp.tls.server_name)
+        assertEquals(listOf("custom.host.example"), customEp.headers["host"])
+        assertNull(customEp.headers["Host"])
+        assertEquals(listOf("val"), customEp.headers["X-Extra"])
+        assertEquals(listOf("cf-connect-ip"), customEp.headers["cf-connect-proto"])
+
+        // Kryo v1 round-trip
+        val cloned = bean.clone()
+        assertEquals(true, cloned.warp)
+        assertEquals("172.16.0.2/32,2606:4700:110::2/128", cloned.localAddress)
+
+        // URI round-trip
+        val uri = bean.toUri()
+        assertTrue(uri.contains("warp=1"))
+        val reParsed = parseMASQUE(uri)
+        assertEquals(true, reParsed.warp)
+        assertEquals("172.16.0.2/32,2606:4700:110::2/128", reParsed.localAddress)
+        assertEquals("warp-masque", reParsed.name)
+
+        // parseMASQUEEndpoint strips WARP default path, SNI, and default headers
+        val jsonMap = mapOf(
+            "type" to "masque-client",
+            "tag" to "cf-warp",
+            "server" to "162.159.198.1",
+            "server_port" to 443,
+            "protocol" to "cf-connect-ip",
+            "path" to "/",
+            "version" to 2,
+            "http2_connect_mode" to "plain",
+            "capsule_include_context_id" to false,
+            "address" to listOf("172.16.0.2/32", "2606:4700:110::2/128"),
+            "headers" to mapOf(
+                "Host" to listOf("cloudflareaccess.com"),
+                "cf-connect-proto" to listOf("cf-connect-ip"),
+                "pq-enabled" to listOf("false"),
+                "X-Custom" to listOf("keep"),
+            ),
+            "tls" to mapOf(
+                "enabled" to true,
+                "server_name" to "consumer-masque.cloudflareclient.com",
+            ),
+        )
+        val parsedEp = parseMASQUEEndpoint(jsonMap)
+        assertEquals("cf-warp", parsedEp.name)
+        assertEquals(true, parsedEp.warp)
+        assertEquals("", parsedEp.path)
+        assertEquals("", parsedEp.serverName)
+        assertEquals("X-Custom:keep", parsedEp.headers)
+        assertEquals("172.16.0.2/32\n2606:4700:110::2/128", parsedEp.localAddress)
+
+        // initializeDefaultValues disables warp when TLS is disabled
+        val noTlsWarp = MASQUEBean().apply {
+            enableTLS = false
+            httpVersion = 3
+            warp = true
+            initializeDefaultValues()
+        }
+        assertEquals(false, noTlsWarp.warp)
+        assertEquals(2, noTlsWarp.httpVersion)
+
+        // Card displayDetailedType shows MASQUE/WARP
+        val entity = ProxyEntity().putBean(bean)
+        assertEquals("MASQUE/WARP", entity.displayDetailedType())
+    }
+
+    @Test
+    fun testIKEv2ParsingBuildingAndRoundTrip() {
+        val original = IKEv2Bean().apply {
+            name = "office-ikev2"
+            serverAddress = "vpn.example.com"
+            serverPort = 500
+            localId = "client@example.com"
+            remoteId = "vpn.example.com"
+            authType = IKEv2Bean.AUTH_EAP_TLS
+            preSharedKey = "psk-secret"
+            username = "alice"
+            password = "secret"
+            certificate = "CA-PEM"
+            clientCertificate = "CLIENT-PEM"
+            clientKey = "KEY-PEM"
+            eapTlsIdentity = "eap-alice"
+            eapTlsServerName = "radius.example.com"
+            eapTlsCertificate = "EAP-CA"
+            eapTlsClientCertificate = "EAP-CLIENT"
+            eapTlsClientKey = "EAP-KEY"
+            transport = IKEv2Bean.TRANSPORT_UDP_ENCAPSULATION
+            natTraversalPort = 4501
+            tcpFallback = true
+            tcpFallbackPort = 443
+            mtu = 1380
+            postQuantum = IKEv2Bean.POST_QUANTUM_PREFERRED
+        }
+
+        // Kryo round-trip
+        val restored = original.clone()
+        assertEquals(original.name, restored.name)
+        assertEquals(original.serverAddress, restored.serverAddress)
+        assertEquals(original.serverPort, restored.serverPort)
+        assertEquals(original.localId, restored.localId)
+        assertEquals(original.remoteId, restored.remoteId)
+        assertEquals(original.authType, restored.authType)
+        assertEquals(original.preSharedKey, restored.preSharedKey)
+        assertEquals(original.eapTlsIdentity, restored.eapTlsIdentity)
+        assertEquals(original.eapTlsServerName, restored.eapTlsServerName)
+        assertEquals(original.eapTlsCertificate, restored.eapTlsCertificate)
+        assertEquals(original.eapTlsClientCertificate, restored.eapTlsClientCertificate)
+        assertEquals(original.eapTlsClientKey, restored.eapTlsClientKey)
+        assertEquals(original.transport, restored.transport)
+        assertEquals(original.natTraversalPort, restored.natTraversalPort)
+        assertEquals(original.tcpFallback, restored.tcpFallback)
+        assertEquals(original.tcpFallbackPort, restored.tcpFallbackPort)
+        assertEquals(original.mtu, restored.mtu)
+        assertEquals(original.postQuantum, restored.postQuantum)
+
+        // EAP-TLS endpoint build
+        val eapEndpoint = buildSingBoxEndpointIKEv2Bean(original)
+        assertEquals("ikev2-client", eapEndpoint.type)
+        assertEquals("vpn.example.com", eapEndpoint.server)
+        assertEquals(500, eapEndpoint.server_port)
+        assertEquals("udp_encapsulation", eapEndpoint.transport)
+        assertEquals(4501, eapEndpoint.nat_traversal_port)
+        assertEquals(true, eapEndpoint.tcp_fallback)
+        assertEquals(443, eapEndpoint.tcp_fallback_port)
+        assertEquals(1380, eapEndpoint.mtu)
+        assertEquals("preferred", eapEndpoint.post_quantum)
+        assertNull(eapEndpoint.pre_shared_key)
+        assertNull(eapEndpoint.username)
+        assertEquals(listOf("CA-PEM"), eapEndpoint.certificate)
+        assertNotNull(eapEndpoint.eap_tls)
+        assertEquals("eap-alice", eapEndpoint.eap_tls.identity)
+        assertEquals("radius.example.com", eapEndpoint.eap_tls.server_name)
+        assertEquals(listOf("EAP-CA"), eapEndpoint.eap_tls.certificate)
+        assertEquals(listOf("EAP-CLIENT"), eapEndpoint.eap_tls.client_certificate)
+        assertEquals(listOf("EAP-KEY"), eapEndpoint.eap_tls.client_key)
+
+        // TCP transport omits NAT-T and TCP fallback
+        val tcpBean = IKEv2Bean().apply {
+            initializeDefaultValues()
+            serverAddress = "vpn.example.com"
+            authType = IKEv2Bean.AUTH_PASSWORD
+            username = "alice"
+            password = "secret"
+            certificate = "CA-PEM"
+            transport = IKEv2Bean.TRANSPORT_TCP
+            natTraversalPort = 4500
+            tcpFallback = true
+            tcpFallbackPort = 443
+        }
+        val tcpEp = buildSingBoxEndpointIKEv2Bean(tcpBean)
+        assertEquals("tcp", tcpEp.transport)
+        assertNull(tcpEp.nat_traversal_port)
+        assertNull(tcpEp.tcp_fallback)
+        assertNull(tcpEp.tcp_fallback_port)
+        assertEquals("alice", tcpEp.username)
+        assertEquals("secret", tcpEp.password)
+
+        // JSON endpoint parsing + authType inference
+        val parsedCert = parseIKEv2Endpoint(
+            mapOf(
+                "type" to "ikev2-client",
+                "tag" to "corp",
+                "server" to "vpn.corp.example",
+                "server_port" to 4500,
+                "local_id" to "user@corp.example",
+                "remote_id" to "vpn.corp.example",
+                "transport" to "udp_encapsulation",
+                "post_quantum" to "preferred",
+                "mtu" to 1360,
+                "certificate" to listOf("CA-PEM"),
+                "client_certificate" to listOf("CLIENT-PEM"),
+                "client_key" to listOf("KEY-PEM"),
+            )
+        )
+        assertEquals("corp", parsedCert.name)
+        assertEquals(IKEv2Bean.AUTH_CERT, parsedCert.authType)
+        assertEquals("CLIENT-PEM", parsedCert.clientCertificate)
+        assertEquals("KEY-PEM", parsedCert.clientKey)
+
+        // ProxyEntity integration
+        val entity = ProxyEntity().putBean(parsedCert)
+        assertEquals(ProxyEntity.TYPE_IKEV2, entity.type)
+        assertEquals("IKEv2", entity.displayType())
+        assertEquals("IKEv2/UDP-Encap", entity.displayDetailedType())
     }
 
     @Test

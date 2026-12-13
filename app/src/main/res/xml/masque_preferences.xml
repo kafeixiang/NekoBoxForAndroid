@@ -49,6 +49,16 @@
             app:icon="@drawable/baseline_flight_takeoff_24"
             app:key="disableVersionFallback"
             app:title="@string/masque_disable_version_fallback" />
+        <SwitchPreference
+            app:icon="@drawable/ic_file_cloud_queue"
+            app:key="warp"
+            app:summary="@string/masque_warp_mode_summary"
+            app:title="@string/masque_warp_mode" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_domain_24"
+            app:key="localAddress"
+            app:title="@string/wireguard_local_address"
+            app:useSimpleSummaryProvider="true" />
         <EditTextPreference
             app:icon="@drawable/baseline_public_24"
             app:key="mtu"

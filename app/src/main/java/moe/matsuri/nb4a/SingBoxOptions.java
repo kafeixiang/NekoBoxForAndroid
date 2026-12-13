@@ -4266,6 +4266,8 @@ public class SingBoxOptions {
 
         public OutboundTLSOptions tls;
 
+        public String protocol;
+
         public String path;
 
         public Map<String, List<String>> headers;
@@ -4273,6 +4275,12 @@ public class SingBoxOptions {
         public Integer version;
 
         public Boolean disable_version_fallback;
+
+        public String http2_connect_mode;
+
+        public Boolean capsule_include_context_id;
+
+        public List<String> address;
 
         public List<String> advertise_routes;
 
@@ -4379,6 +4387,73 @@ public class SingBoxOptions {
         public Integer listen_port;
         public String taildrop_directory;
         public TailscaleSSHServerOptions ssh_server;
+        public Boolean on_demand;
+    }
+
+    public static class IKEv2ClientEAPTLSOptions extends SingBoxOption {
+        public String identity;
+        public String server_name;
+        public List<String> certificate;
+        public String certificate_path;
+        public List<String> client_certificate;
+        public String client_certificate_path;
+        public List<String> client_key;
+        public String client_key_path;
+    }
+
+    public static class Endpoint_IKEv2ClientOptions extends Endpoint {
+        public String detour;
+        public String bind_interface;
+        public String inet4_bind_address;
+        public String inet6_bind_address;
+        public Boolean bind_address_no_port;
+        public String protect_path;
+        public Integer routing_mark;
+        public Boolean reuse_addr;
+        public String netns;
+        public String connect_timeout;
+        public Boolean tcp_fast_open;
+        public Boolean tcp_multi_path;
+        public Boolean disable_tcp_keep_alive;
+        public String tcp_keep_alive;
+        public String tcp_keep_alive_interval;
+        public Boolean udp_fragment;
+        public String network_strategy;
+        public List<String> network_type;
+        public List<String> fallback_network_type;
+        public String fallback_delay;
+        public String domain_strategy;
+        public String server;
+        public Integer server_port;
+        public Boolean system;
+        public String name;
+        public Integer mtu;
+        public Integer udp_mapping;
+        public Integer udp_filtering;
+        public Integer udp_nat_max;
+        public List<String> ike_proposals;
+        public List<String> esp_proposals;
+        public String post_quantum;
+        public String dpd_interval;
+        public String ike_lifetime;
+        public String child_lifetime;
+        public String transport;
+        public Integer nat_traversal_port;
+        public Boolean tcp_fallback;
+        public Integer tcp_fallback_port;
+        public String local_id;
+        public String remote_id;
+        public List<String> certificate;
+        public String certificate_path;
+        public String pre_shared_key;
+        public String username;
+        public String password;
+        public List<String> client_certificate;
+        public String client_certificate_path;
+        public List<String> client_key;
+        public String client_key_path;
+        public IKEv2ClientEAPTLSOptions eap_tls;
+        public String udp_timeout;
         public Boolean on_demand;
     }
 

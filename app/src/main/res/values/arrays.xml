@@ -906,6 +906,46 @@
         <item>TCP</item>
     </string-array>
 
+    <string-array name="ikev2_auth_type_entry">
+        <item>@string/ikev2_auth_psk</item>
+        <item>@string/ikev2_auth_password</item>
+        <item>@string/ikev2_auth_cert</item>
+        <item>@string/ikev2_auth_eap_tls</item>
+    </string-array>
+
+    <string-array name="ikev2_auth_type_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+    <string-array name="ikev2_transport_entry">
+        <item>@string/auto</item>
+        <item>@string/ikev2_transport_udp</item>
+        <item>@string/ikev2_transport_udp_encapsulation</item>
+        <item>@string/ikev2_transport_tcp</item>
+    </string-array>
+
+    <string-array name="ikev2_transport_value">
+        <item />
+        <item>udp</item>
+        <item>udp_encapsulation</item>
+        <item>tcp</item>
+    </string-array>
+
+    <string-array name="ikev2_post_quantum_entry">
+        <item>@string/off</item>
+        <item>@string/ikev2_post_quantum_preferred</item>
+        <item>@string/ikev2_post_quantum_required</item>
+    </string-array>
+
+    <string-array name="ikev2_post_quantum_value">
+        <item />
+        <item>preferred</item>
+        <item>required</item>
+    </string-array>
+
     <string-array name="openvpn_network_value">
         <item>udp</item>
         <item>tcp</item>

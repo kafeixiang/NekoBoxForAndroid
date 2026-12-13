@@ -27,6 +27,8 @@ public class MASQUEBean extends AbstractBean {
     public String utlsFingerprint;
     public Boolean allowInsecure;
     public Boolean disableSNI;
+    public String localAddress;
+    public Boolean warp;
     public Integer mtu;
 
     @Override
@@ -45,13 +47,19 @@ public class MASQUEBean extends AbstractBean {
         if (utlsFingerprint == null) utlsFingerprint = "";
         if (allowInsecure == null) allowInsecure = false;
         if (disableSNI == null) disableSNI = false;
+        if (localAddress == null) localAddress = "";
+        if (warp == null) warp = false;
+        if (!Boolean.TRUE.equals(enableTLS)) {
+            if (httpVersion > 2) httpVersion = 2;
+            warp = false;
+        }
         if (mtu == null) mtu = DEFAULT_MTU;
         if (serverPort == 0) serverPort = 443;
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(0);
+        output.writeInt(1);
         super.serialize(output);
         output.writeString(username);
         output.writeString(password);
@@ -67,11 +75,14 @@ public class MASQUEBean extends AbstractBean {
         output.writeBoolean(allowInsecure != null ? allowInsecure : false);
         output.writeBoolean(disableSNI != null ? disableSNI : false);
         output.writeInt(mtu != null ? mtu : DEFAULT_MTU);
+        // version 1: WARP mode & local address (aligned with husi)
+        output.writeString(localAddress);
+        output.writeBoolean(warp != null ? warp : false);
     }
 
     @Override
     public void deserialize(ByteBufferInput input) {
-        input.readInt();
+        int version = input.readInt();
         super.deserialize(input);
         username = input.readString();
         password = input.readString();
@@ -87,6 +98,10 @@ public class MASQUEBean extends AbstractBean {
         allowInsecure = input.readBoolean();
         disableSNI = input.readBoolean();
         mtu = input.readInt();
+        if (version >= 1) {
+            localAddress = input.readString();
+            warp = input.readBoolean();
+        }
     }
 
     @Override

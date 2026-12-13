@@ -8,7 +8,9 @@ import io.nekohasekai.sagernet.fmt.AbstractBean
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria1Json
+import io.nekohasekai.sagernet.fmt.ikev2.parseIKEv2Endpoint
 import io.nekohasekai.sagernet.fmt.juicity.JuicityBean
+import io.nekohasekai.sagernet.fmt.masque.parseMASQUEEndpoint
 import io.nekohasekai.sagernet.fmt.shadowquic.ShadowQUICBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.ShadowsocksBean
 import io.nekohasekai.sagernet.fmt.shadowsocks.parseShadowsocks
@@ -1274,6 +1276,8 @@ object RawUpdater : GroupUpdater() {
                 "tailscale" -> parseTailscaleEndpoint(jsonObjectToMap(it))
                 "openconnect" -> parseOpenConnectEndpoint(jsonObjectToMap(it))
                 "openvpn-client", "openvpn" -> parseOpenVPNEndpoint(jsonObjectToMap(it))
+                "ikev2-client", "ikev2" -> parseIKEv2Endpoint(jsonObjectToMap(it))
+                "masque-client", "masque" -> parseMASQUEEndpoint(jsonObjectToMap(it))
                 "tailcat" -> parseTailcatOutbound(jsonObjectToMap(it))
                 "tor" -> parseTorOutbound(jsonObjectToMap(it))
                 else -> null

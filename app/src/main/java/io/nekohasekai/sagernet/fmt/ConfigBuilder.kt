@@ -44,6 +44,8 @@ import io.nekohasekai.sagernet.fmt.snell.SnellBean
 import io.nekohasekai.sagernet.fmt.snell.buildSingBoxOutboundSnellBean
 import io.nekohasekai.sagernet.fmt.direct.DirectBean
 import io.nekohasekai.sagernet.fmt.direct.buildSingBoxOutboundDirectBean
+import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean
+import io.nekohasekai.sagernet.fmt.ikev2.buildSingBoxEndpointIKEv2Bean
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.buildSingBoxEndpointMASQUEBean
 import io.nekohasekai.sagernet.fmt.openvpn.OpenVPNBean
@@ -595,6 +597,11 @@ fun buildConfig(
                         is OpenConnectBean -> {
                             vpnWithPushDNS[tagOut] = "openconnect"
                             buildSingBoxEndpointOpenConnectBean(bean)
+                        }
+
+                        is IKEv2Bean -> {
+                            vpnWithPushDNS[tagOut] = "ikev2"
+                            buildSingBoxEndpointIKEv2Bean(bean)
                         }
 
                         is TailscaleBean -> {
@@ -1271,7 +1278,7 @@ fun buildConfig(
             }
         }
 
-        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "tailscale")
+        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "ikev2-client", "tailscale")
         val (epList, obList) = outbounds.partition {
             it is SingBoxOptions.Endpoint ||
             endpointTypes.contains((it as? Outbound)?.type) ||

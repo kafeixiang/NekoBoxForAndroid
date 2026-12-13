@@ -15,6 +15,7 @@ import io.nekohasekai.sagernet.fmt.http.HttpBean;
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean;
 import io.nekohasekai.sagernet.fmt.internal.ChainBean;
 import io.nekohasekai.sagernet.fmt.internal.ProxySetBean;
+import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean;
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean;
 import io.nekohasekai.sagernet.fmt.mieru.MieruBean;
 import io.nekohasekai.sagernet.fmt.naive.NaiveBean;
@@ -238,6 +239,12 @@ public class KryoConverters {
     public static OpenConnectBean openconnectDeserialize(byte[] bytes) {
         if (JavaUtil.isEmpty(bytes)) return null;
         return deserialize(new OpenConnectBean(), bytes);
+    }
+
+    @TypeConverter
+    public static IKEv2Bean ikev2Deserialize(byte[] bytes) {
+        if (JavaUtil.isEmpty(bytes)) return null;
+        return deserialize(new IKEv2Bean(), bytes);
     }
 
     @TypeConverter

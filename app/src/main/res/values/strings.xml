@@ -687,6 +687,8 @@
     <string name="masque_disable_version_fallback">Disable Version Fallback</string>
     <string name="masque_headers">Extra Headers</string>
     <string name="masque_path">Path Template</string>
+    <string name="masque_warp_mode">WARP Mode</string>
+    <string name="masque_warp_mode_summary">Use Cloudflare WARP protocol and HTTP/2 compatibility settings</string>
 
     <!-- OpenVPN -->
     <string name="action_openvpn">OpenVPN</string>
@@ -718,6 +720,32 @@
     <string name="openconnect_local_hostname">Local Hostname</string>
     <string name="openconnect_allow_insecure_crypto">Allow Insecure Crypto</string>
     <string name="openconnect_tls_peer_fingerprint">TLS Peer Fingerprint</string>
+
+    <!-- IKEv2 -->
+    <string name="action_ikev2" translatable="false">IKEv2</string>
+    <string name="ikev2_local_id">Local ID</string>
+    <string name="ikev2_remote_id">Remote ID</string>
+    <string name="ikev2_authentication">Authentication</string>
+    <string name="ikev2_auth_type">Authentication Method</string>
+    <string name="ikev2_auth_psk">Pre-shared Key</string>
+    <string name="ikev2_auth_password">Username &amp; Password</string>
+    <string name="ikev2_auth_cert">Client Certificate</string>
+    <string name="ikev2_auth_eap_tls" translatable="false">EAP-TLS</string>
+    <string name="ikev2_pre_shared_key">Pre-shared Key</string>
+    <string name="ikev2_eap_tls_identity">EAP-TLS Identity</string>
+    <string name="ikev2_eap_tls_server_name">EAP-TLS Server Name</string>
+    <string name="ikev2_eap_tls_certificate">EAP-TLS CA Certificate</string>
+    <string name="ikev2_transport">Transport</string>
+    <string name="ikev2_transport_udp" translatable="false">UDP</string>
+    <string name="ikev2_transport_udp_encapsulation">UDP Encapsulation</string>
+    <string name="ikev2_transport_tcp" translatable="false">TCP</string>
+    <string name="ikev2_nat_traversal_port">NAT Traversal Port</string>
+    <string name="ikev2_tcp_fallback">TCP Fallback</string>
+    <string name="ikev2_tcp_fallback_port">TCP Fallback Port</string>
+    <string name="ikev2_post_quantum">Post-quantum Key Exchange</string>
+    <string name="ikev2_post_quantum_preferred">Preferred</string>
+    <string name="ikev2_post_quantum_required">Required</string>
+    <string name="ikev2_security_settings">Security Settings</string>
     <string name="openconnect_ca">CA Certificate</string>
     <string name="openconnect_client_key_password">Client Key Password</string>
     <string name="openconnect_mca_certificate">MCA Certificate</string>

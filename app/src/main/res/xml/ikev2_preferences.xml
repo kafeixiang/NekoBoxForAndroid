@@ -1,0 +1,136 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        app:icon="@drawable/ic_social_emoji_symbols"
+        app:key="name"
+        app:title="@string/profile_name"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory app:title="@string/proxy_cat">
+        <EditTextPreference
+            app:icon="@drawable/ic_hardware_router"
+            app:key="serverAddress"
+            app:title="@string/server_address"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="serverPort"
+            app:title="@string/server_port"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="localId"
+            app:title="@string/ikev2_local_id"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_domain_24"
+            app:key="remoteId"
+            app:title="@string/ikev2_remote_id"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/baseline_public_24"
+            app:key="mtu"
+            app:title="@string/mtu"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/ikev2_authentication">
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="0"
+            app:entries="@array/ikev2_auth_type_entry"
+            app:entryValues="@array/ikev2_auth_type_value"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="authType"
+            app:title="@string/ikev2_auth_type"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="preSharedKey"
+            app:title="@string/ikev2_pre_shared_key" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="username"
+            app:title="@string/username"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="password"
+            app:title="@string/password" />
+        <EditTextPreference
+            app:icon="@drawable/ic_action_lock"
+            app:key="certificate"
+            app:title="@string/openvpn_ca_certificate"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_action_lock"
+            app:key="clientCertificate"
+            app:title="@string/openvpn_client_certificate"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_vpn_key_24"
+            app:key="clientKey"
+            app:title="@string/openvpn_client_key"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_person_24"
+            app:key="eapTlsIdentity"
+            app:title="@string/ikev2_eap_tls_identity"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_domain_24"
+            app:key="eapTlsServerName"
+            app:title="@string/ikev2_eap_tls_server_name"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_action_lock"
+            app:key="eapTlsCertificate"
+            app:title="@string/ikev2_eap_tls_certificate"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_action_lock"
+            app:key="eapTlsClientCertificate"
+            app:title="@string/openvpn_client_certificate"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_vpn_key_24"
+            app:key="eapTlsClientKey"
+            app:title="@string/openvpn_client_key"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/ikev2_security_settings">
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/ikev2_transport_entry"
+            app:entryValues="@array/ikev2_transport_value"
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="transport"
+            app:title="@string/ikev2_transport"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="natTraversalPort"
+            app:title="@string/ikev2_nat_traversal_port"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="tcpFallback"
+            app:title="@string/ikev2_tcp_fallback" />
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="tcpFallbackPort"
+            app:title="@string/ikev2_tcp_fallback_port"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/ikev2_post_quantum_entry"
+            app:entryValues="@array/ikev2_post_quantum_value"
+            app:icon="@drawable/ic_notification_enhanced_encryption"
+            app:key="postQuantum"
+            app:title="@string/ikev2_post_quantum"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

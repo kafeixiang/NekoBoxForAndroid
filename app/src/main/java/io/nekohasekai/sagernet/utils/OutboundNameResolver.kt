@@ -87,6 +87,7 @@ object OutboundNameResolver {
                 ProxyEntity.TYPE_TAILSCALE -> "Tailscale"
                 ProxyEntity.TYPE_OPENCONNECT -> "OpenConnect"
                 ProxyEntity.TYPE_OPENVPN -> "OpenVPN"
+                ProxyEntity.TYPE_IKEV2 -> "IKEv2"
                 ProxyEntity.TYPE_MASQUE -> "MASQUE"
                 ProxyEntity.TYPE_TAILCAT -> "Tailcat"
                 else -> "Proxy"
