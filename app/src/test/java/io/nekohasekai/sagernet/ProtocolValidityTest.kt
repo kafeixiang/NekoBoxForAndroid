@@ -732,7 +732,7 @@ class ProtocolValidityTest {
         assertEquals("2000-3000", outbound.server_ports[0])
         assertEquals("8443-8443", outbound.server_ports[1])
 
-        // Test Mieru with single port
+        // Test Mieru with single port, UDP MTU, handshakeMode, and v3.41.0 TCP fragment JSON trafficPattern
         val singlePortBean = MieruBean().apply {
             serverAddress = "1.2.3.4"
             serverPorts = "8443"
@@ -740,11 +740,18 @@ class ProtocolValidityTest {
             username = "u"
             password = "p"
             mtu = 1350
+            multiplexing = "MULTIPLEXING_OFF"
+            handshakeMode = "HANDSHAKE_NO_WAIT"
+            trafficPattern = """{"tcpFragment":{"enable":true,"maxSleepMs":10,"target":"TCP_FRAGMENT_TARGET_FIRST_WRITE","minLen":8,"maxLen":16,"maxFragments":2}}"""
         }
         val singleOutbound = buildSingBoxOutboundMieruBean(singlePortBean)
         assertEquals(8443, singleOutbound.server_port)
         assertNull(singleOutbound.server_ports)
         assertEquals("UDP", singleOutbound.transport)
+        assertEquals(1350, singleOutbound.mtu)
+        assertEquals("MULTIPLEXING_OFF", singleOutbound.multiplexing)
+        assertEquals("HANDSHAKE_NO_WAIT", singleOutbound.handshake_mode)
+        assertTrue(singleOutbound.traffic_pattern.contains("TCP_FRAGMENT_TARGET_FIRST_WRITE"))
 
         // Test clone & Kryo roundtrip
         val cloned = singlePortBean.clone()
@@ -754,6 +761,9 @@ class ProtocolValidityTest {
         assertEquals("u", cloned.username)
         assertEquals("p", cloned.password)
         assertEquals(1350, cloned.mtu)
+        assertEquals("MULTIPLEXING_OFF", cloned.multiplexing)
+        assertEquals("HANDSHAKE_NO_WAIT", cloned.handshakeMode)
+        assertEquals(singlePortBean.trafficPattern, cloned.trafficPattern)
     }
 
     @Test

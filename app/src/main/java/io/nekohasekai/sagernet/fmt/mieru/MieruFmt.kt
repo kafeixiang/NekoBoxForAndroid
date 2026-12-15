@@ -52,45 +52,84 @@ fun buildSingBoxOutboundMieruBean(bean: MieruBean): SingBoxOptions.Outbound_Mier
         } else {
             server_port = bean.serverPort
         }
-        transport = bean.protocol?.uppercase() ?: "TCP"
+        val normalizedTransport = bean.protocol?.uppercase() ?: "TCP"
+        transport = normalizedTransport
         username = bean.username
         password = bean.password
-        if (!bean.multiplexing.isNullOrBlank() && bean.multiplexing != "MULTIPLEXING_OFF") {
+        if (normalizedTransport == "UDP" && (bean.mtu ?: 0) > 0) {
+            mtu = bean.mtu
+        }
+        if (!bean.multiplexing.isNullOrBlank() && bean.multiplexing != "MULTIPLEXING_DEFAULT") {
             multiplexing = bean.multiplexing
         }
+        if (!bean.handshakeMode.isNullOrBlank() && bean.handshakeMode != "HANDSHAKE_DEFAULT") {
+            handshake_mode = bean.handshakeMode
+        }
         if (!bean.trafficPattern.isNullOrBlank()) {
-            traffic_pattern = bean.trafficPattern
+            traffic_pattern = bean.trafficPattern.trim()
         }
     }
 }
 
 fun MieruBean.buildMieruConfig(port: Int): String {
+    val proto = protocol?.uppercase() ?: "TCP"
+    val portBindings = JSONArray().apply {
+        val ports = serverPorts?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        if (ports.isNotEmpty()) {
+            for (entry in ports) {
+                put(JSONObject().apply {
+                    if (entry.contains("-")) {
+                        put("portRange", entry)
+                    } else {
+                        put("port", entry.toIntOrNull() ?: finalPort)
+                    }
+                    put("protocol", proto)
+                })
+            }
+        } else {
+            put(JSONObject().apply {
+                put("port", finalPort)
+                put("protocol", proto)
+            })
+        }
+    }
     val serverInfo = JSONArray().apply {
         put(JSONObject().apply {
             put("ipAddress", finalAddress)
-            put("portBindings", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("port", finalPort)
-                    put("protocol", protocol)
-                })
-            })
+            put("portBindings", portBindings)
         })
+    }
+    val profile = JSONObject().apply {
+        put("profileName", "default")
+        put("user", JSONObject().apply {
+            put("name", username)
+            put("password", password)
+        })
+        put("servers", serverInfo)
+        if (proto == "UDP" && (mtu ?: 0) > 0) {
+            put("mtu", mtu)
+        }
+        if (!multiplexing.isNullOrBlank() && multiplexing != "MULTIPLEXING_DEFAULT") {
+            put("multiplexing", JSONObject().apply {
+                put("level", multiplexing)
+            })
+        }
+        if (!handshakeMode.isNullOrBlank() && handshakeMode != "HANDSHAKE_DEFAULT") {
+            put("handshakeMode", handshakeMode)
+        }
+        val tp = trafficPattern?.trim().orEmpty()
+        if (tp.startsWith("{")) {
+            runCatching {
+                val obj = JSONObject(tp)
+                put("trafficPattern", obj.optJSONObject("trafficPattern") ?: obj)
+            }
+        }
     }
     return JSONObject().apply {
         put("activeProfile", "default")
         put("socks5Port", port)
         // TODO: follow NekoBox logging level.
         put("loggingLevel", "INFO")
-        put("profiles", JSONArray().apply {
-            put(JSONObject().apply {
-                put("profileName", "default")
-                put("user", JSONObject().apply {
-                    put("name", username)
-                    put("password", password)
-                })
-                put("servers", serverInfo)
-                put("mtu", mtu)
-            })
-        })
+        put("profiles", JSONArray().apply { put(profile) })
     }.toStringPretty()
 }

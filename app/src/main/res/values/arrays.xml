@@ -889,6 +889,18 @@
         <item>MULTIPLEXING_HIGH</item>
     </string-array>
 
+    <string-array name="mieru_handshake_mode_entry">
+        <item>@string/auto</item>
+        <item>@string/mieru_handshake_standard</item>
+        <item>@string/mieru_handshake_no_wait</item>
+    </string-array>
+
+    <string-array name="mieru_handshake_mode_value">
+        <item />
+        <item>HANDSHAKE_STANDARD</item>
+        <item>HANDSHAKE_NO_WAIT</item>
+    </string-array>
+
     <string-array name="masque_version_entry">
         <item>HTTP/3</item>
         <item>HTTP/2</item>

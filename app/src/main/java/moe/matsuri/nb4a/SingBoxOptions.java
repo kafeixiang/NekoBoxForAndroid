@@ -5682,7 +5682,9 @@ public class SingBoxOptions {
         public String transport;
         public String username;
         public String password;
+        public Integer mtu;
         public String multiplexing;
+        public String handshake_mode;
         public String traffic_pattern;
     }
 

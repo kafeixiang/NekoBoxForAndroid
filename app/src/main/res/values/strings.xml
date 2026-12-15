@@ -682,7 +682,11 @@
     <string name="server_ports">Server Port Ranges</string>
     <string name="server_ports_summary">e.g. 1000-2000, 3000-4000 (takes precedence over server port)</string>
     <string name="traffic_pattern">Traffic Pattern</string>
+    <string name="traffic_pattern_hint">Base64 string from "mieru export traffic-pattern" or JSON object (supports v3.41.0 TCP fragment options)</string>
     <string name="mieru_multiplexing">Multiplexing</string>
+    <string name="mieru_handshake_mode">Handshake Mode</string>
+    <string name="mieru_handshake_standard">Standard (1-RTT)</string>
+    <string name="mieru_handshake_no_wait">No Wait (0-RTT)</string>
     <string name="masque_http_version">HTTP Version</string>
     <string name="masque_disable_version_fallback">Disable Version Fallback</string>
     <string name="masque_headers">Extra Headers</string>

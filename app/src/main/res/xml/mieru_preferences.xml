@@ -54,8 +54,17 @@
             app:key="multiplexing"
             app:title="@string/mieru_multiplexing"
             app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/mieru_handshake_mode_entry"
+            app:entryValues="@array/mieru_handshake_mode_value"
+            app:icon="@drawable/baseline_flight_takeoff_24"
+            app:key="handshakeMode"
+            app:title="@string/mieru_handshake_mode"
+            app:useSimpleSummaryProvider="true" />
         <EditTextPreference
-            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:dialogMessage="@string/traffic_pattern_hint"
+            app:icon="@drawable/ic_baseline_tune_24"
             app:key="trafficPattern"
             app:title="@string/traffic_pattern"
             app:useSimpleSummaryProvider="true" />

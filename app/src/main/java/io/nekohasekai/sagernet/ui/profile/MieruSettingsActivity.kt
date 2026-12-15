@@ -26,6 +26,7 @@ class MieruSettingsActivity : ProfileSettingsActivity<MieruBean>() {
     private val password = pbm.add(PreferenceBinding(Type.Text, "password"))
     private val mtu = pbm.add(PreferenceBinding(Type.TextToInt, "mtu"))
     private val multiplexing = pbm.add(PreferenceBinding(Type.Text, "multiplexing"))
+    private val handshakeMode = pbm.add(PreferenceBinding(Type.Text, "handshakeMode"))
     private val trafficPattern = pbm.add(PreferenceBinding(Type.Text, "trafficPattern"))
 
     override fun MieruBean.init() {
@@ -53,6 +54,7 @@ class MieruSettingsActivity : ProfileSettingsActivity<MieruBean>() {
         }
         val protocolPref = protocol.preference as SimpleMenuPreference
         val mtuPref = mtu.preference as EditTextPreference
+        mtuPref.setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
         mtuPref.isVisible = protocolPref.value == "UDP"
         protocolPref.setOnPreferenceChangeListener { _, newValue ->
             mtuPref.isVisible = newValue == "UDP"

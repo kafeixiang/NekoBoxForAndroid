@@ -594,7 +594,11 @@
     <string name="server_ports">服务器端口范围</string>
     <string name="server_ports_summary">例如 1000-2000, 3000-4000 (优先于单端口)</string>
     <string name="traffic_pattern">流量模式</string>
+    <string name="traffic_pattern_hint">支持 mieru export traffic-pattern 导出的 Base64 字符串或 JSON 对象（含 v3.41.0 TCP 分片配置）</string>
     <string name="mieru_multiplexing">多路复用</string>
+    <string name="mieru_handshake_mode">握手模式</string>
+    <string name="mieru_handshake_standard">标准 (1-RTT)</string>
+    <string name="mieru_handshake_no_wait">无等待 (0-RTT)</string>
     <string name="masque_http_version">HTTP 版本</string>
     <string name="masque_disable_version_fallback">禁用版本降级</string>
     <string name="masque_headers">自定义请求头</string>
