@@ -57,20 +57,8 @@ public class ProxySetBean extends InternalBean {
     public String displayName() {
         if (name != null && !name.trim().isEmpty()) {
             return name;
-        } else {
-            int hash = Math.abs(hashCode());
-            int mgmt = management != null ? management : MANAGEMENT_SELECTOR;
-            switch (mgmt) {
-                case MANAGEMENT_SELECTOR:
-                    return "Selector " + hash;
-                case MANAGEMENT_URLTEST:
-                    return "URLTest " + hash;
-                case MANAGEMENT_BALANCER:
-                    return "Balancer " + hash;
-                default:
-                    return "Unknown " + hash;
-            }
         }
+        return displayType() + " " + Math.abs(hashCode());
     }
 
     @Override

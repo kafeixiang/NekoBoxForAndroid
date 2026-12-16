@@ -4,7 +4,6 @@ import (
 	"context"
 	crand "crypto/rand"
 	"net"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -111,7 +110,7 @@ func (c *stickyConn) Close() error {
 		if padLen > 0 {
 			_, _ = crand.Read(padding)
 		}
-		payload := c.stickToPayload(append(c.stickToPayload(nil), padding...))
+		payload := append(c.stickToPayload(nil), padding...)
 		if len(payload) > 0 {
 			_, _ = c.Conn.Write(payload)
 		}
@@ -136,6 +135,7 @@ type SessionPool struct {
 	sessions    []*smuxSessionInfo
 	closed      bool
 	closeChan   chan struct{}
+	startOnce   sync.Once
 }
 
 func NewSessionPool(outbound *Outbound, concurrency int, idleTimeoutSec int) *SessionPool {
@@ -145,14 +145,25 @@ func NewSessionPool(outbound *Outbound, concurrency int, idleTimeoutSec int) *Se
 	if idleTimeoutSec <= 0 {
 		idleTimeoutSec = 60
 	}
-	p := &SessionPool{
+	return &SessionPool{
 		outbound:    outbound,
 		concurrency: concurrency,
 		idleTimeout: time.Duration(idleTimeoutSec) * time.Second,
 		closeChan:   make(chan struct{}),
 	}
-	go p.cleanLoop()
-	return p
+}
+
+func (p *SessionPool) Start() {
+	p.startOnce.Do(func() {
+		go p.cleanLoop()
+	})
+}
+
+func closeSessions(sessions []*smuxSessionInfo) {
+	for _, info := range sessions {
+		info.session.Close()
+		info.underlayConn.Close()
+	}
 }
 
 func (p *SessionPool) cleanLoop() {
@@ -187,20 +198,19 @@ func (p *SessionPool) cleanLoop() {
 		p.sessions = alive
 		p.mu.Unlock()
 
-		for _, info := range dead {
-			info.session.Close()
-			info.underlayConn.Close()
-		}
+		closeSessions(dead)
 	}
 }
 
 func (p *SessionPool) getOrCreateSession(ctx context.Context) (*smuxSessionInfo, error) {
+	p.Start()
 	p.mu.Lock()
 	if p.closed {
 		p.mu.Unlock()
 		return nil, net.ErrClosed
 	}
 
+	var alive []*smuxSessionInfo
 	var dead []*smuxSessionInfo
 	var usable *smuxSessionInfo
 	for _, info := range p.sessions {
@@ -208,33 +218,22 @@ func (p *SessionPool) getOrCreateSession(ctx context.Context) (*smuxSessionInfo,
 			dead = append(dead, info)
 			continue
 		}
+		alive = append(alive, info)
 		if usable == nil && int(info.activeStreams.Load()) < p.concurrency {
 			usable = info
 		}
 	}
 	if len(dead) > 0 {
-		var alive []*smuxSessionInfo
-		for _, info := range p.sessions {
-			if !slices.Contains(dead, info) {
-				alive = append(alive, info)
-			}
-		}
 		p.sessions = alive
 	}
 	if usable != nil {
 		usable.lastActiveNano.Store(time.Now().UnixNano())
-		p.mu.Unlock()
-		for _, info := range dead {
-			info.session.Close()
-			info.underlayConn.Close()
-		}
-		return usable, nil
 	}
 	p.mu.Unlock()
 
-	for _, info := range dead {
-		info.session.Close()
-		info.underlayConn.Close()
+	closeSessions(dead)
+	if usable != nil {
+		return usable, nil
 	}
 
 	// Create new session outside mutex to avoid blocking other concurrent requests
@@ -292,11 +291,11 @@ func (p *SessionPool) removeSession(target *smuxSessionInfo) {
 	target.underlayConn.Close()
 }
 
-func (p *SessionPool) DialContext(ctx context.Context, destination M.Socksaddr) (net.Conn, error) {
+func (p *SessionPool) openMuxStream(ctx context.Context, cmd byte, addr M.Socksaddr, label string) (*smux.Stream, *smuxSessionInfo, error) {
 	for attempt := range 2 {
 		info, err := p.getOrCreateSession(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		stream, err := info.session.OpenStream()
@@ -305,23 +304,22 @@ func (p *SessionPool) DialContext(ctx context.Context, destination M.Socksaddr) 
 			if attempt == 0 {
 				continue
 			}
-			return nil, E.Cause(err, "open smux stream")
+			return nil, nil, E.Cause(err, "open smux stream for ", label)
 		}
 		info.activeStreams.Add(1)
 
-		// Simplesocks TCP handshake: CommandTCP(1) + AddrPort
-		header := buf.NewSize(1 + M.SocksaddrSerializer.AddrPortLen(destination))
-		if err := header.WriteByte(trojan.CommandTCP); err != nil {
+		header := buf.NewSize(1 + M.SocksaddrSerializer.AddrPortLen(addr))
+		if err := header.WriteByte(cmd); err != nil {
 			header.Release()
 			stream.Close()
 			info.activeStreams.Add(-1)
-			return nil, E.Cause(err, "write simplesocks tcp command")
+			return nil, nil, E.Cause(err, "write simplesocks ", label, " command")
 		}
-		if err := M.SocksaddrSerializer.WriteAddrPort(header, destination); err != nil {
+		if err := M.SocksaddrSerializer.WriteAddrPort(header, addr); err != nil {
 			header.Release()
 			stream.Close()
 			info.activeStreams.Add(-1)
-			return nil, E.Cause(err, "write simplesocks tcp destination")
+			return nil, nil, E.Cause(err, "write simplesocks ", label, " destination")
 		}
 
 		if _, err := stream.Write(header.Bytes()); err != nil {
@@ -332,76 +330,42 @@ func (p *SessionPool) DialContext(ctx context.Context, destination M.Socksaddr) 
 			if attempt == 0 {
 				continue
 			}
-			return nil, E.Cause(err, "write simplesocks tcp header")
+			return nil, nil, E.Cause(err, "write simplesocks ", label, " header")
 		}
 		header.Release()
-
-		return &muxStreamConn{
-			Stream: stream,
-			onClose: func() {
-				info.activeStreams.Add(-1)
-				info.lastActiveNano.Store(time.Now().UnixNano())
-			},
-		}, nil
+		return stream, info, nil
 	}
-	return nil, net.ErrClosed
+	return nil, nil, net.ErrClosed
+}
+
+func (p *SessionPool) DialContext(ctx context.Context, destination M.Socksaddr) (net.Conn, error) {
+	stream, info, err := p.openMuxStream(ctx, trojan.CommandTCP, destination, "tcp")
+	if err != nil {
+		return nil, err
+	}
+	return &muxStreamConn{
+		Stream: stream,
+		onClose: func() {
+			info.activeStreams.Add(-1)
+			info.lastActiveNano.Store(time.Now().UnixNano())
+		},
+	}, nil
 }
 
 func (p *SessionPool) ListenPacket(ctx context.Context, destination M.Socksaddr) (bufio.BindPacketConn, error) {
-	for attempt := range 2 {
-		info, err := p.getOrCreateSession(ctx)
-		if err != nil {
-			return nil, err
-		}
-
-		stream, err := info.session.OpenStream()
-		if err != nil {
-			p.removeSession(info)
-			if attempt == 0 {
-				continue
-			}
-			return nil, E.Cause(err, "open smux stream for udp")
-		}
-		info.activeStreams.Add(1)
-
-		// Simplesocks UDP associate handshake: CommandUDP(3) + UDP_CONN
-		fakeAddr := M.Socksaddr{Fqdn: "UDP_CONN", Port: 0}
-		header := buf.NewSize(1 + M.SocksaddrSerializer.AddrPortLen(fakeAddr))
-		if err := header.WriteByte(trojan.CommandUDP); err != nil {
-			header.Release()
-			stream.Close()
-			info.activeStreams.Add(-1)
-			return nil, E.Cause(err, "write simplesocks udp command")
-		}
-		if err := M.SocksaddrSerializer.WriteAddrPort(header, fakeAddr); err != nil {
-			header.Release()
-			stream.Close()
-			info.activeStreams.Add(-1)
-			return nil, E.Cause(err, "write simplesocks udp destination")
-		}
-
-		if _, err := stream.Write(header.Bytes()); err != nil {
-			header.Release()
-			stream.Close()
-			info.activeStreams.Add(-1)
-			p.removeSession(info)
-			if attempt == 0 {
-				continue
-			}
-			return nil, E.Cause(err, "write simplesocks udp header")
-		}
-		header.Release()
-
-		packetConn := &muxPacketConn{
-			stream: stream,
-			onClose: func() {
-				info.activeStreams.Add(-1)
-				info.lastActiveNano.Store(time.Now().UnixNano())
-			},
-		}
-		return bufio.NewBindPacketConn(packetConn, destination), nil
+	fakeAddr := M.Socksaddr{Fqdn: "UDP_CONN", Port: 0}
+	stream, info, err := p.openMuxStream(ctx, trojan.CommandUDP, fakeAddr, "udp")
+	if err != nil {
+		return nil, err
 	}
-	return nil, net.ErrClosed
+	packetConn := &muxPacketConn{
+		stream: stream,
+		onClose: func() {
+			info.activeStreams.Add(-1)
+			info.lastActiveNano.Store(time.Now().UnixNano())
+		},
+	}
+	return bufio.NewBindPacketConn(packetConn, destination), nil
 }
 
 func (p *SessionPool) Reset() {
@@ -410,10 +374,7 @@ func (p *SessionPool) Reset() {
 	p.sessions = nil
 	p.mu.Unlock()
 
-	for _, info := range sessions {
-		info.session.Close()
-		info.underlayConn.Close()
-	}
+	closeSessions(sessions)
 }
 
 func (p *SessionPool) Close() error {
@@ -428,10 +389,7 @@ func (p *SessionPool) Close() error {
 	p.sessions = nil
 	p.mu.Unlock()
 
-	for _, info := range sessions {
-		info.session.Close()
-		info.underlayConn.Close()
-	}
+	closeSessions(sessions)
 	return nil
 }
 

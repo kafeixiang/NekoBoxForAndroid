@@ -73,6 +73,7 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
     private var hasSeenPeer = false
     private var pingJob: Job? = null
     private var isPingRunning = false
+    private var isReauthenticating = false
     private var currentPingTargetIp: String? = null
     private var sendFilesJob: Job? = null
     private var currentPeerStableId: String = ""
@@ -301,11 +302,14 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
         val showInteractiveAuth = isSelf && ep.canInteractiveAuthOnSelf
         if (showInteractiveAuth) {
             binding.layoutSelfAuthActions.visibility = View.VISIBLE
-            binding.btnPeerReauthenticate.isEnabled = true
+            binding.btnPeerReauthenticate.isEnabled = !isReauthenticating
             binding.btnPeerReauthenticate.setOnClickListener {
+                if (isReauthenticating) return@setOnClickListener
+                isReauthenticating = true
                 binding.btnPeerReauthenticate.isEnabled = false
                 viewLifecycleOwner.lifecycleScope.launch {
                     val ok = DashboardDaemonClient.tailscaleReauthenticate(ep.tag)
+                    isReauthenticating = false
                     if (_binding == null) return@launch
                     if (ok) {
                         // Match HUSI TailscalePeerViewModel: close peer detail to return to endpoint sheet for authUrl/QR.

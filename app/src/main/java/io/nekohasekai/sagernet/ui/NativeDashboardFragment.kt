@@ -20,6 +20,8 @@ class NativeDashboardFragment : ToolbarFragment(R.layout.layout_native_dashboard
     Toolbar.OnMenuItemClickListener {
 
     private var binding: LayoutNativeDashboardBinding? = null
+    private var tabLayoutMediator: TabLayoutMediator? = null
+    private var pageChangeCallback: ViewPager2.OnPageChangeCallback? = null
     private var currentPage = 0
 
     private fun statusFragment(): DashboardStatusFragment? =
@@ -51,17 +53,17 @@ class NativeDashboardFragment : ToolbarFragment(R.layout.layout_native_dashboard
         b.dashboardTab.setSelectedTabIndicatorColor(ColorUtils.setAlphaComponent(palette.onPrimary, 56))
         b.dashboardPager.adapter = DashboardAdapter()
 
-        TabLayoutMediator(b.dashboardTab, b.dashboardPager) { tab, position ->
+        tabLayoutMediator = TabLayoutMediator(b.dashboardTab, b.dashboardPager) { tab, position ->
             tab.setText(tabTitles[position])
             tab.view.setOnLongClickListener { true }
-        }.attach()
+        }.also { it.attach() }
 
-        b.dashboardPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+        pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 currentPage = position
                 updateMenuVisibility(position)
             }
-        })
+        }.also { b.dashboardPager.registerOnPageChangeCallback(it) }
 
         updateMenuVisibility(0)
     }
@@ -153,17 +155,8 @@ class NativeDashboardFragment : ToolbarFragment(R.layout.layout_native_dashboard
         when (item.itemId) {
             // Status Tab Actions
             R.id.action_edit_dashboard -> {
-                val isEditing = statusFrag?.toggleEditMode() ?: return true
-                if (isEditing) {
-                    item.setIcon(R.drawable.ic_baseline_check_24)
-                    item.setTitle(R.string.dashboard_done_editing)
-                    toolbar.setTitle(R.string.dashboard_edit_widgets)
-                } else {
-                    item.setIcon(R.drawable.ic_baseline_edit_24)
-                    item.setTitle(R.string.dashboard_edit_widgets)
-                    toolbar.setTitle(R.string.menu_native_dashboard)
-                }
-                toolbar.menu.findItem(R.id.action_reset_widgets)?.isVisible = isEditing
+                statusFrag?.toggleEditMode() ?: return true
+                updateMenuVisibility(currentPage)
             }
             R.id.action_reset_widgets -> {
                 statusFrag?.resetDashboardWidgets()
@@ -173,8 +166,7 @@ class NativeDashboardFragment : ToolbarFragment(R.layout.layout_native_dashboard
             // Connections Tab Actions
             R.id.action_pause_resume -> {
                 val paused = connFrag?.togglePause() ?: return true
-                item.setIcon(if (paused) R.drawable.ic_baseline_play_arrow_24 else R.drawable.ic_baseline_pause_24)
-                item.setTitle(if (paused) R.string.action_resume else R.string.action_pause)
+                updateMenuVisibility(currentPage)
                 Snackbar.make(binding?.root ?: return true, if (paused) "已暂停实时刷新" else "已恢复实时刷新", Snackbar.LENGTH_SHORT).show()
             }
             R.id.action_close_all -> {
@@ -264,6 +256,10 @@ class NativeDashboardFragment : ToolbarFragment(R.layout.layout_native_dashboard
     }
 
     override fun onDestroyView() {
+        tabLayoutMediator?.detach()
+        tabLayoutMediator = null
+        pageChangeCallback?.let { binding?.dashboardPager?.unregisterOnPageChangeCallback(it) }
+        pageChangeCallback = null
         super.onDestroyView()
         binding = null
     }

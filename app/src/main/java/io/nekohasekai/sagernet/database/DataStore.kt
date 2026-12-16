@@ -180,7 +180,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var nativeDashboardPort by configurationStore.stringToInt(Key.NATIVE_DASHBOARD_PORT) { 9095 }
     var activeDashboardPort by configurationStore.int("activeDashboardPort") { 0 }
     var activeClashPort by configurationStore.int("activeClashPort") { 0 }
-    var nativeDashboardURL by configurationStore.string("nativeDashboardURL") { "http://127.0.0.1:9095/#/setup?hostname=127.0.0.1&port=9095&type=sing-box" }
     var dashboardHiddenWidgets by configurationStore.string("dashboardHiddenWidgets") { "" }
 
     fun effectiveDashboardPort(): Int = activeDashboardPort.takeIf { it > 0 } ?: nativeDashboardPort
@@ -281,39 +280,24 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var routeProtocol by profileCacheStore.string(Key.ROUTE_PROTOCOL)
     var routeRuleSet by profileCacheStore.string(Key.ROUTE_RULESET)
     var routeInvert by profileCacheStore.boolean(Key.ROUTE_INVERT)
-    var routeIpIsPrivate by profileCacheStore.boolean(Key.ROUTE_IP_IS_PRIVATE)
-    var routeSourceIpIsPrivate by profileCacheStore.boolean(Key.ROUTE_SOURCE_IP_IS_PRIVATE)
     var routeNetworkType by profileCacheStore.string(Key.ROUTE_NETWORK_TYPE)
     var routeWifiSSID by profileCacheStore.string(Key.ROUTE_WIFI_SSID)
     var routeWifiBSSID by profileCacheStore.string(Key.ROUTE_WIFI_BSSID)
-    var routeRuleSetMatchSource by profileCacheStore.boolean(Key.ROUTE_RULESET_MATCH_SOURCE)
     var routeRejectMethod by profileCacheStore.string(Key.ROUTE_REJECT_METHOD)
-    var routeRejectNoDrop by profileCacheStore.boolean(Key.ROUTE_REJECT_NO_DROP)
     var routeAction by profileCacheStore.string(Key.ROUTE_ACTION)
     var routeOverrideAddress by profileCacheStore.string(Key.ROUTE_OVERRIDE_ADDRESS)
     var routeOverridePort by profileCacheStore.stringToIntIfExists(Key.ROUTE_OVERRIDE_PORT)
-    var routeNetworkStrategy by profileCacheStore.string(Key.ROUTE_NETWORK_STRATEGY)
-    var routeFallbackDelay by profileCacheStore.string(Key.ROUTE_FALLBACK_DELAY)
-    var routeUdpDisableDomainUnmapping by profileCacheStore.boolean(Key.ROUTE_UDP_DISABLE_DOMAIN_UNMAPPING)
-    var routeUdpConnect by profileCacheStore.boolean(Key.ROUTE_UDP_CONNECT)
-    var routeUdpTimeout by profileCacheStore.string(Key.ROUTE_UDP_TIMEOUT)
     var routeTlsFragment by profileCacheStore.boolean(Key.ROUTE_TLS_FRAGMENT)
     var routeTlsFragmentFallbackDelay by profileCacheStore.string(Key.ROUTE_TLS_FRAGMENT_FALLBACK_DELAY)
     var routeTlsRecordFragment by profileCacheStore.boolean(Key.ROUTE_TLS_RECORD_FRAGMENT)
     var routeSniffTimeout by profileCacheStore.string(Key.ROUTE_SNIFF_TIMEOUT)
     var routeSniffers by profileCacheStore.stringSet(Key.ROUTE_SNIFFERS)
-    var routeResolveServer by profileCacheStore.string(Key.ROUTE_RESOLVE_SERVER)
     var routeResolveStrategy by profileCacheStore.string(Key.ROUTE_RESOLVE_STRATEGY)
-    var routeResolveTimeout by profileCacheStore.string(Key.ROUTE_RESOLVE_TIMEOUT)
     var routeResolveDisableCache by profileCacheStore.boolean(Key.ROUTE_RESOLVE_DISABLE_CACHE)
-    var routeResolveDisableOptimisticCache by profileCacheStore.boolean(Key.ROUTE_RESOLVE_DISABLE_OPTIMISTIC_CACHE)
     var routeResolveRewriteTTL by profileCacheStore.string(Key.ROUTE_RESOLVE_REWRITE_TTL)
     var routeResolveClientSubnet by profileCacheStore.string(Key.ROUTE_RESOLVE_CLIENT_SUBNET)
-    var routeIpVersion by profileCacheStore.stringToInt(Key.ROUTE_IP_VERSION)
     var routeClient by profileCacheStore.string(Key.ROUTE_CLIENT)
     var routeNetworkIsExpensive by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_EXPENSIVE)
-    var routeNetworkIsConstrained by profileCacheStore.boolean(Key.ROUTE_NETWORK_IS_CONSTRAINED)
-    var routeTcpPrefix by profileCacheStore.string(Key.ROUTE_TCP_PREFIX)
     var routeClashMode by profileCacheStore.string(Key.ROUTE_CLASH_MODE)
     var routeOutbound by profileCacheStore.stringToInt(Key.ROUTE_OUTBOUND)
     var routeOutboundRule by profileCacheStore.long(Key.ROUTE_OUTBOUND + "Long")
@@ -356,29 +340,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var rulesFirstCreate by profileCacheStore.boolean("rulesFirstCreate")
 
-    // Retired global GUI switches (husi parity): return fixed safe defaults to avoid ghost state
-    val enableTLSFragment: Boolean get() = false
-    val tlsRecordFragment: Boolean get() = false
-    val overrideAndroidVpn: Boolean get() = false
-    val tcpMultiPath: Boolean get() = false
-    val udpFragment: Boolean get() = false
-    val tcpFastOpen: Boolean get() = false
-
+    // Fixed safe defaults (husi parity)
     val storeCacheFile: Boolean get() = true
     var optimisticDns by configurationStore.boolean(Key.OPTIMISTIC_DNS)
-    val fakeDnsExclude: String get() = ""
-    val dnsClientSubnet: String get() = ""
     val dnsCacheCapacity: Int get() = 1024
-    val dnsDisableCache: Boolean get() = false
-    val dnsDisableExpire: Boolean get() = false
-    val dnsIndependentCache: Boolean get() = false
-    val dnsReverseMapping: Boolean get() = false
 
     val strictRoute: Boolean get() = false
     val tunUdpTimeout: Int get() = 300
-    val tunUdpMapping: String get() = ""
-    val tunUdpFiltering: String get() = ""
-    val tunExcludeMptcp: Boolean get() = false
     var enableNTP by configurationStore.boolean(Key.ENABLE_NTP)
     var ntpServer by configurationStore.string(Key.NTP_SERVER) { "time.apple.com" }
     var defaultNetworkStrategy by configurationStore.string(Key.DEFAULT_NETWORK_STRATEGY)

@@ -32,7 +32,7 @@ import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
 import io.nekohasekai.sagernet.ktx.snackbar
 import io.nekohasekai.sagernet.widget.ListListener
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -51,7 +51,6 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     private var searchQuery = ""
     // Level filter max ordinal (0=PANIC,1=FATAL,2=ERROR,3=WARN,4=INFO,5=DEBUG,6=TRACE); 6 = All
     private var maxLevelFilter = 6
-    private var streamJob: Job? = null
     private var isStreamingDaemon = false
 
     @SuppressLint("RestrictedApi", "WrongConstant")
@@ -100,7 +99,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     }
 
     private suspend fun startLiveLogLoop() {
-        while (viewLifecycleOwner.lifecycleScope.isActive) {
+        while (currentCoroutineContext().isActive) {
             if (!DataStore.serviceState.connected || DataStore.effectiveDashboardPort() <= 0) {
                 isStreamingDaemon = false
                 delay(1500)
@@ -114,7 +113,8 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
                         entries.clear()
                     }
                     for (entry in batch.messages) {
-                        entries.addLast(entry)
+                        val clean = ANSI_REGEX.replace(entry.message, "")
+                        entries.addLast(if (clean === entry.message) entry else entry.copy(message = clean))
                         while (entries.size > maxEntries) {
                             entries.removeFirst()
                         }
@@ -136,13 +136,11 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         for (line in raw.lines()) {
             val clean = ANSI_REGEX.replace(line, "")
             if (clean.isBlank()) continue
-            entries.addLast(DaemonLogEntry(level = inferLevel(clean), message = clean))
+            entries.addLast(DaemonLogEntry(level = inferLogLevel(clean), message = clean))
             while (entries.size > maxEntries) entries.removeFirst()
         }
         renderEntries(autoScroll = true)
     }
-
-    private fun inferLevel(line: String): Int = inferLogLevel(line)
 
     private fun colorForLevel(level: Int): Int = when (level) {
         0, 1, 2 -> Color.parseColor("#EF5350") // Panic / Fatal / Error -> Red
@@ -157,7 +155,7 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         val ssb = SpannableStringBuilder()
         for (entry in entries) {
             if (entry.level > maxLevelFilter) continue
-            val cleanMsg = ANSI_REGEX.replace(entry.message, "")
+            val cleanMsg = entry.message
             if (searchQuery.isNotEmpty() && !cleanMsg.lowercase().contains(searchQuery)) continue
             val start = ssb.length
             ssb.append(cleanMsg)
@@ -239,7 +237,6 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
     }
 
     override fun onDestroyView() {
-        streamJob?.cancel()
         super.onDestroyView()
         _binding = null
     }

@@ -42,37 +42,27 @@ func kdf(password []byte, keySize int) []byte {
 	return b[:keySize]
 }
 
+func newAESGCM(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
+}
+
 func NewSSCipher(method, password string) (*SSCipher, error) {
 	method = strings.ToLower(strings.TrimSpace(method))
 	c := &SSCipher{method: method}
 	switch method {
 	case "aes-128-gcm":
 		c.saltSize = 16
-		c.constructor = func(key []byte) (cipher.AEAD, error) {
-			block, err := aes.NewCipher(key)
-			if err != nil {
-				return nil, err
-			}
-			return cipher.NewGCM(block)
-		}
+		c.constructor = newAESGCM
 	case "aes-192-gcm":
 		c.saltSize = 24
-		c.constructor = func(key []byte) (cipher.AEAD, error) {
-			block, err := aes.NewCipher(key)
-			if err != nil {
-				return nil, err
-			}
-			return cipher.NewGCM(block)
-		}
+		c.constructor = newAESGCM
 	case "aes-256-gcm":
 		c.saltSize = 32
-		c.constructor = func(key []byte) (cipher.AEAD, error) {
-			block, err := aes.NewCipher(key)
-			if err != nil {
-				return nil, err
-			}
-			return cipher.NewGCM(block)
-		}
+		c.constructor = newAESGCM
 	case "chacha20-ietf-poly1305":
 		c.saltSize = 32
 		c.constructor = chacha20poly1305.New

@@ -17,6 +17,8 @@ public class ConfigBean extends InternalBean {
     public Integer type; // 0=config 1=outbound
     public String config;
 
+    private transient String lastParsedConfig;
+
     @Override
     public void initializeDefaultValues() {
         super.initializeDefaultValues();
@@ -83,12 +85,18 @@ public class ConfigBean extends InternalBean {
         }
     }
 
+    private void ensureAddressParsed() {
+        if ((JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress))
+                && !java.util.Objects.equals(lastParsedConfig, config)) {
+            parseAddressFromConfig();
+            lastParsedConfig = config;
+        }
+    }
+
     @NotNull
     @Override
     public String displayAddress() {
-        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
-            parseAddressFromConfig();
-        }
+        ensureAddressParsed();
         if (JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress)) {
             return io.nekohasekai.sagernet.ktx.NetsKt.wrapIPV6Host(serverAddress) + ":" + (serverPort != null ? serverPort : "");
         }
@@ -97,17 +105,13 @@ public class ConfigBean extends InternalBean {
 
     @Override
     public boolean canICMPing() {
-        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
-            parseAddressFromConfig();
-        }
+        ensureAddressParsed();
         return JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress);
     }
 
     @Override
     public boolean canTCPing() {
-        if (JavaUtil.isNullOrBlank(serverAddress) || "127.0.0.1".equals(serverAddress)) {
-            parseAddressFromConfig();
-        }
+        ensureAddressParsed();
         return JavaUtil.isNotBlank(serverAddress) && !"127.0.0.1".equals(serverAddress) && serverPort != null && serverPort > 0;
     }
 

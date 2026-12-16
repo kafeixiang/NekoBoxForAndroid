@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.text.Editable
@@ -17,6 +18,7 @@ import io.nekohasekai.sagernet.databinding.ItemDashboardProxyGroupBinding
 import io.nekohasekai.sagernet.databinding.ItemDashboardProxyNodeBinding
 import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.ktx.dp2pxf
+import io.nekohasekai.sagernet.utils.DashboardPalette
 import io.nekohasekai.sagernet.utils.DashboardThemeColors
 import io.nekohasekai.sagernet.utils.OutboundNameResolver
 
@@ -33,29 +35,68 @@ class DashboardProxySetAdapter(
     private val testingGroups = mutableSetOf<String>()
     private val testingProxies = mutableSetOf<String>()
     private val groupProgressMap = mutableMapOf<String, Pair<Int, Int>>()
+    private val nodeViewPool = RecyclerView.RecycledViewPool()
+
+    private var cachedPalette: DashboardPalette? = null
+    private var cachedUiMode: Int = -1
+
+    private fun resolvePalette(context: Context): DashboardPalette {
+        val uiMode = context.resources.configuration.uiMode
+        val existing = cachedPalette
+        if (existing != null && cachedUiMode == uiMode) return existing
+        return DashboardThemeColors.resolve(context).also {
+            cachedPalette = it
+            cachedUiMode = uiMode
+        }
+    }
+
+    private fun notifyGroupChanged(groupName: String) {
+        val idx = currentList.indexOfFirst { it.name == groupName }
+        if (idx >= 0) notifyItemChanged(idx)
+    }
 
     fun setGroupProgress(progress: Map<String, Pair<Int, Int>>) {
+        val changed = mutableSetOf<String>()
+        for ((k, v) in groupProgressMap) {
+            if (progress[k] != v) changed.add(k)
+        }
+        for ((k, v) in progress) {
+            if (groupProgressMap[k] != v) changed.add(k)
+        }
         groupProgressMap.clear()
         groupProgressMap.putAll(progress)
-        notifyDataSetChanged()
+        for (name in changed) {
+            notifyGroupChanged(name)
+        }
     }
 
     fun setGroupTesting(groupName: String, isTesting: Boolean) {
-        if (isTesting) {
-            testingGroups.add(groupName)
-        } else {
-            testingGroups.remove(groupName)
-        }
-        notifyDataSetChanged()
+        val changed = if (isTesting) testingGroups.add(groupName) else testingGroups.remove(groupName)
+        if (changed) notifyGroupChanged(groupName)
     }
 
     fun setProxyTesting(proxyTag: String, isTesting: Boolean) {
-        if (isTesting) {
-            testingProxies.add(proxyTag)
-        } else {
-            testingProxies.remove(proxyTag)
+        val changed = if (isTesting) testingProxies.add(proxyTag) else testingProxies.remove(proxyTag)
+        if (!changed) return
+        currentList.forEachIndexed { idx, group ->
+            if (proxyTag in group.all) notifyItemChanged(idx)
         }
-        notifyDataSetChanged()
+    }
+
+    private fun showNodeContextMenu(view: View, groupName: String, targetTag: String, canClearFixed: Boolean) {
+        val popup = androidx.appcompat.widget.PopupMenu(view.context, view)
+        popup.menu.add("连接测试")
+        if (canClearFixed) {
+            popup.menu.add("清除固定节点")
+        }
+        popup.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.title) {
+                "清除固定节点" -> onClearFixedProxy(groupName)
+                else -> onTestProxyDelay(targetTag)
+            }
+            true
+        }
+        popup.show()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): GroupViewHolder {
@@ -76,10 +117,17 @@ class DashboardProxySetAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private var searchWatcher: TextWatcher? = null
+        private val nodeAdapter = NodeAdapter()
+
+        init {
+            binding.rvGroupNodes.layoutManager = GridLayoutManager(binding.root.context, 2)
+            binding.rvGroupNodes.setRecycledViewPool(nodeViewPool)
+            binding.rvGroupNodes.adapter = nodeAdapter
+        }
 
         fun bind(group: ProxyGroupItem) {
             val context = binding.root.context
-            val p = DashboardThemeColors.resolve(context)
+            val p = resolvePalette(context)
             val isExpanded = expandedGroups.contains(group.name)
             val isSearching = searchingGroups.contains(group.name)
             val progress = groupProgressMap[group.name]
@@ -206,19 +254,7 @@ class DashboardProxySetAdapter(
 
                 binding.cardSelectedNode.setOnClickListener { toggleExpand() }
                 binding.cardSelectedNode.setOnLongClickListener { view ->
-                    val popup = androidx.appcompat.widget.PopupMenu(view.context, view)
-                    popup.menu.add("连接测试")
-                    if (group.fixed.isNotBlank()) {
-                        popup.menu.add("清除固定节点")
-                    }
-                    popup.setOnMenuItemClickListener { menuItem ->
-                        when (menuItem.title) {
-                            "清除固定节点" -> onClearFixedProxy(group.name)
-                            else -> onTestProxyDelay(group.now)
-                        }
-                        true
-                    }
-                    popup.show()
+                    showNodeContextMenu(view, group.name, group.now, group.fixed.isNotBlank())
                     true
                 }
             }
@@ -257,8 +293,7 @@ class DashboardProxySetAdapter(
                 }
             }
 
-            binding.rvGroupNodes.layoutManager = GridLayoutManager(binding.root.context, 2)
-            binding.rvGroupNodes.adapter = NodeAdapter(group, filteredNodes)
+            nodeAdapter.update(group, filteredNodes)
         }
 
         private fun delayColor(delay: Int): Int {
@@ -270,10 +305,16 @@ class DashboardProxySetAdapter(
         }
     }
 
-    inner class NodeAdapter(
-        private val group: ProxyGroupItem,
-        private val nodes: List<String>,
-    ) : RecyclerView.Adapter<NodeAdapter.NodeViewHolder>() {
+    inner class NodeAdapter : RecyclerView.Adapter<NodeAdapter.NodeViewHolder>() {
+
+        private var group: ProxyGroupItem? = null
+        private var nodes: List<String> = emptyList()
+
+        fun update(newGroup: ProxyGroupItem, newNodes: List<String>) {
+            group = newGroup
+            nodes = newNodes
+            notifyDataSetChanged()
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): NodeViewHolder {
             val binding = ItemDashboardProxyNodeBinding.inflate(
@@ -285,7 +326,8 @@ class DashboardProxySetAdapter(
         }
 
         override fun onBindViewHolder(holder: NodeViewHolder, position: Int) {
-            holder.bind(nodes[position])
+            val currentGroup = group ?: return
+            holder.bind(currentGroup, nodes[position])
         }
 
         override fun getItemCount(): Int = nodes.size
@@ -294,9 +336,9 @@ class DashboardProxySetAdapter(
             private val binding: ItemDashboardProxyNodeBinding,
         ) : RecyclerView.ViewHolder(binding.root) {
 
-            fun bind(tag: String) {
+            fun bind(group: ProxyGroupItem, tag: String) {
                 val context = binding.root.context
-                val p = DashboardThemeColors.resolve(context)
+                val p = resolvePalette(context)
                 val isSelected = (tag == group.now)
                 val displayName = OutboundNameResolver.getDisplayName(tag)
                 val protocolType = group.itemTypes[tag]?.takeIf { it.isNotBlank() }
@@ -357,19 +399,7 @@ class DashboardProxySetAdapter(
                 }
 
                 binding.root.setOnLongClickListener { view ->
-                    val popup = androidx.appcompat.widget.PopupMenu(view.context, view)
-                    popup.menu.add("连接测试")
-                    if (group.fixed == tag) {
-                        popup.menu.add("清除固定节点")
-                    }
-                    popup.setOnMenuItemClickListener { menuItem ->
-                        when (menuItem.title) {
-                            "清除固定节点" -> onClearFixedProxy(group.name)
-                            else -> onTestProxyDelay(tag)
-                        }
-                        true
-                    }
-                    popup.show()
+                    showNodeContextMenu(view, group.name, tag, group.fixed == tag)
                     true
                 }
             }

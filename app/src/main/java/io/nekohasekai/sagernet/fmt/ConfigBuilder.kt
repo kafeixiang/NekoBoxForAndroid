@@ -206,7 +206,6 @@ fun buildConfig(
     val enableDnsRouting = DataStore.enableDnsRouting
     val useFakeDns = DataStore.enableFakeDns && !forTest
     val needSniff = DataStore.trafficSniffing > 0
-    val needSniffOverride = DataStore.trafficSniffing == 2
     val externalIndexMap = ArrayList<IndexEntity>()
     val ipv6Mode = if (forTest) IPv6Mode.ENABLE else DataStore.ipv6Mode
 
@@ -295,27 +294,11 @@ fun buildConfig(
         val remoteDnsStrategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
 
         dns = DNSOptions().apply {
-            strategy = if (forTest) directDnsStrategy else remoteDnsStrategy
             servers = mutableListOf()
             rules = mutableListOf()
             if (DataStore.optimisticDns) {
                 // sing-box optimistic dns
                 _hack_config_map["optimistic"] = mapOf("enabled" to true)
-            }
-            if (DataStore.dnsClientSubnet.isNotBlank()) {
-                client_subnet = DataStore.dnsClientSubnet.trim()
-            }
-            if (DataStore.dnsDisableCache) {
-                disable_cache = true
-            }
-            if (DataStore.dnsDisableExpire) {
-                disable_expire = true
-            }
-            if (DataStore.dnsIndependentCache) {
-                independent_cache = true
-            }
-            if (DataStore.dnsReverseMapping) {
-                reverse_mapping = true
             }
             if (DataStore.dnsCacheCapacity > 0) {
                 cache_capacity = DataStore.dnsCacheCapacity
@@ -331,26 +314,8 @@ fun buildConfig(
                 mtu = DataStore.mtu
                 auto_route = false
                 strict_route = DataStore.strictRoute
-                if (DataStore.tunExcludeMptcp) {
-                    exclude_mptcp = true
-                }
                 if (DataStore.tunUdpTimeout > 0) {
                     udp_timeout = DataStore.tunUdpTimeout.toLong()
-                }
-                if (DataStore.tunUdpMapping.isNotBlank()) {
-                    val mappingVal = when (DataStore.tunUdpMapping) {
-                        "full_cone", "endpoint_independent" -> "endpoint_independent"
-                        "symmetric", "address_and_port_dependent" -> "address_and_port_dependent"
-                        "address_dependent" -> "address_dependent"
-                        else -> DataStore.tunUdpMapping
-                    }
-                    udp_mapping = mappingVal
-                    if (mappingVal == "endpoint_independent") {
-                        endpoint_independent_nat = true
-                    }
-                }
-                if (DataStore.tunUdpFiltering.isNotBlank()) {
-                    udp_filtering = DataStore.tunUdpFiltering
                 }
                 when (DataStore.tunImplementation) {
                     TunImplementation.SYSTEM -> stack = "system"
@@ -396,9 +361,6 @@ fun buildConfig(
             default_domain_resolver = "dns-direct"
             rules = mutableListOf()
             rule_set = mutableListOf()
-            if (DataStore.overrideAndroidVpn) {
-                override_android_vpn = true
-            }
             if (DataStore.defaultNetworkStrategy.isNotBlank() && DataStore.defaultNetworkStrategy != "default") {
                 default_network_strategy = DataStore.defaultNetworkStrategy
                 if (DataStore.defaultNetworkStrategy == "fallback") {
@@ -429,7 +391,6 @@ fun buildConfig(
             var pastEntity: ProxyEntity? = null
             val externalChainMap = LinkedHashMap<Int, ProxyEntity>()
             externalIndexMap.add(IndexEntity(externalChainMap))
-            val chainOutbounds = ArrayList<SingBoxOption>()
 
             // chainTagOut: v2ray outbound tag for this chain
             var chainTagOut = ""
@@ -659,57 +620,36 @@ fun buildConfig(
                 currentOutbound.apply {
                     if (bean !is ProxySetBean) {
                         // udp over tcp
-                        try {
-                            val sUoT = bean.javaClass.getField("sUoT").get(bean)
-                            val isSSWithShadowTLS = bean is ShadowsocksBean && (bean.plugin.startsWith("shadow-tls") || bean.plugin.startsWith("shadowtls"))
-                            if ((sUoT is Boolean && sUoT) || isSSWithShadowTLS) {
-                                val uotVer = try {
-                                    bean.javaClass.getField("sUoTVersion").get(bean) as? Int ?: 2
-                                } catch (_: Exception) {
-                                    2
+                        when (bean) {
+                            is ShadowsocksBean -> {
+                                val isSSWithShadowTLS = bean.plugin.startsWith("shadow-tls") || bean.plugin.startsWith("shadowtls")
+                                if (bean.sUoT == true || isSSWithShadowTLS) {
+                                    _hack_config_map["udp_over_tcp"] = mapOf(
+                                        "enabled" to true,
+                                        "version" to (bean.sUoTVersion ?: 2),
+                                    )
                                 }
-                                _hack_config_map["udp_over_tcp"] = mapOf("enabled" to true, "version" to uotVer)
                             }
-                        } catch (_: Exception) {
+                            is SOCKSBean -> if (bean.sUoT == true) {
+                                _hack_config_map["udp_over_tcp"] = mapOf("enabled" to true, "version" to 2)
+                            }
+                            is NaiveBean -> if (bean.sUoT == true) {
+                                _hack_config_map["udp_over_tcp"] = mapOf("enabled" to true, "version" to 2)
+                            }
                         }
 
                         // domain_resolver & force direct DNS for server domain
-                        bean.apply {
-                            if (!serverAddress.isNullOrBlank() && !serverAddress.isIpAddress()) {
-                                domainListDNSDirectForce.add("full:$serverAddress")
-                            }
-                            if (this is HysteriaBean && enableRealm == true) {
-                                if (!realmServerURL.isNullOrBlank()) {
-                                    try {
-                                        val host = java.net.URI(realmServerURL).host
-                                        if (!host.isNullOrBlank() && !host.isIpAddress()) {
-                                            domainListDNSDirectForce.add("full:$host")
-                                        }
-                                    } catch (_: Exception) {}
-                                }
-                                realmStunServers?.listByLineOrComma()?.forEach { stun ->
-                                    val stunHost = stun.substringBefore(":")
-                                    if (stunHost.isNotBlank() && !stunHost.isIpAddress()) {
-                                        domainListDNSDirectForce.add("full:$stunHost")
-                                    }
-                                }
-                            }
+                        if (!bean.serverAddress.isNullOrBlank() && !bean.serverAddress.isIpAddress()) {
+                            domainListDNSDirectForce.add("full:${bean.serverAddress}")
+                        }
+                        if (bean is HysteriaBean) {
+                            collectHysteriaRealmBypassDomains(bean, domainListDNSDirectForce)
                         }
                         if (!forTest && defaultServerDomainStrategy.isNotBlank()) {
                             _hack_config_map["domain_resolver"] = mapOf(
                                 "server" to "dns-direct",
                                 "strategy" to defaultServerDomainStrategy
                             )
-                        }
-
-                        if (DataStore.tcpMultiPath) {
-                            _hack_config_map["tcp_multi_path"] = true
-                        }
-                        if (DataStore.udpFragment) {
-                            _hack_config_map["udp_fragment"] = true
-                        }
-                        if (DataStore.tcpFastOpen) {
-                            _hack_config_map["tcp_fast_open"] = true
                         }
                     }
 
@@ -765,7 +705,6 @@ fun buildConfig(
                 }
 
                 outbounds.add(currentOutbound)
-                chainOutbounds.add(currentOutbound)
                 pastOutbound = currentOutbound
                 pastEntity = proxyEntity
 
@@ -802,15 +741,6 @@ fun buildConfig(
                                 }
                             }
                         }
-                        if (DataStore.tcpMultiPath) {
-                            _hack_config_map["tcp_multi_path"] = true
-                        }
-                        if (DataStore.udpFragment) {
-                            _hack_config_map["udp_fragment"] = true
-                        }
-                        if (DataStore.tcpFastOpen) {
-                            _hack_config_map["tcp_fast_open"] = true
-                        }
                         if (!forTest && defaultServerDomainStrategy.isNotBlank()) {
                             _hack_config_map["domain_resolver"] = mapOf(
                                 "server" to "dns-direct",
@@ -819,7 +749,6 @@ fun buildConfig(
                         }
                     }
                     outbounds.add(shadowtlsOutbound)
-                    chainOutbounds.add(shadowtlsOutbound)
                     pastOutbound = shadowtlsOutbound
                 }
             }
@@ -878,7 +807,6 @@ fun buildConfig(
 
             val ruleObj = Rule_DefaultOptions().apply {
                 if (uidList.isNotEmpty()) {
-                    PackageCache.awaitLoadSync()
                     user_id = uidList
                 }
                 var domainList: List<String>? = null
@@ -921,27 +849,16 @@ fun buildConfig(
                 }
 
                 if (rule.port.isNotBlank()) {
-                    port = mutableListOf<Int>()
-                    port_range = mutableListOf<String>()
-                    rule.port.listByLineOrComma().map {
-                        if (it.contains(":")) {
-                            port_range.add(it)
-                        } else {
-                            it.toIntOrNull()?.apply { port.add(this) }
-                        }
-                    }
+                    val (ports, portRanges) = parsePortsAndRanges(rule.port)
+                    port = ports
+                    port_range = portRanges
                 }
-                if (rule.sourcePort.isNotBlank()) {
-                    source_port = mutableListOf<Int>()
-                    source_port_range = mutableListOf<String>()
-                    rule.sourcePort.listByLineOrComma().map {
-                        if (it.contains(":")) {
-                            source_port_range.add(it)
-                        } else {
-                            it.toIntOrNull()?.apply { source_port.add(this) }
-                        }
+                val parsedSourcePorts = if (rule.sourcePort.isNotBlank()) {
+                    parsePortsAndRanges(rule.sourcePort).also { (ports, portRanges) ->
+                        source_port = ports
+                        source_port_range = portRanges
                     }
-                }
+                } else null
                 if (rule.network.isNotBlank()) {
                     network = listOf(rule.network)
                 }
@@ -972,16 +889,22 @@ fun buildConfig(
                         if (rule.networkIsConstrained) network_is_constrained = true
                         if (rule.sourceIpIsPrivate) source_ip_is_private = true
                         if (rule.source.isNotBlank()) source_ip_cidr = rule.source.listByLineOrComma()
-                        if (rule.sourcePort.isNotBlank()) {
-                            val sp = mutableListOf<Int>()
-                            val spr = mutableListOf<String>()
-                            rule.sourcePort.listByLineOrComma().forEach {
-                                if (it.contains(":")) spr.add(it) else it.toIntOrNull()?.let(sp::add)
-                            }
+                        if (parsedSourcePorts != null) {
+                            val (sp, spr) = parsedSourcePorts
                             if (sp.isNotEmpty()) source_port = sp
                             if (spr.isNotEmpty()) source_port_range = spr
                         }
                         if (rule.protocol.isNotBlank()) protocol = rule.protocol.listByLineOrComma()
+                    }
+                }
+
+                fun makeRejectDnsRule(): DNSRule_DefaultOptions = makeDnsRuleObj().apply {
+                    action = "reject"
+                    if (rule.rejectMethod.isNotBlank() && rule.rejectMethod != "default") {
+                        method = rule.rejectMethod
+                    }
+                    if (rule.rejectNoDrop && rule.rejectMethod != "drop") {
+                        no_drop = true
                     }
                 }
 
@@ -1005,31 +928,11 @@ fun buildConfig(
                                 }
                             }
 
-                            -2L -> {
-                                userDNSRuleList += makeDnsRuleObj().apply {
-                                    action = "reject"
-                                    if (rule.rejectMethod.isNotBlank() && rule.rejectMethod != "default") {
-                                        method = rule.rejectMethod
-                                    }
-                                    if (rule.rejectNoDrop && rule.rejectMethod != "drop") {
-                                        no_drop = true
-                                    }
-                                }
-                            }
+                            -2L -> userDNSRuleList += makeRejectDnsRule()
                         }
                     }
 
-                    RuleEntity.ACTION_REJECT -> {
-                        userDNSRuleList += makeDnsRuleObj().apply {
-                            action = "reject"
-                            if (rule.rejectMethod.isNotBlank() && rule.rejectMethod != "default") {
-                                method = rule.rejectMethod
-                            }
-                            if (rule.rejectNoDrop && rule.rejectMethod != "drop") {
-                                no_drop = true
-                            }
-                        }
-                    }
+                    RuleEntity.ACTION_REJECT -> userDNSRuleList += makeRejectDnsRule()
                 }
 
                 _hack_custom_config = rule.config
@@ -1093,21 +996,8 @@ fun buildConfig(
                 domainListDNSDirectForce.add("full:${serverAddr}")
             }
 
-            if (it is HysteriaBean && it.enableRealm == true) {
-                if (!it.realmServerURL.isNullOrBlank()) {
-                    try {
-                        val host = java.net.URI(it.realmServerURL).host
-                        if (!host.isNullOrBlank() && !host.isIpAddress()) {
-                            domainListDNSDirectForce.add("full:$host")
-                        }
-                    } catch (_: Exception) {}
-                }
-                it.realmStunServers?.listByLineOrComma()?.forEach { stun ->
-                    val stunHost = stun.substringBefore(":")
-                    if (stunHost.isNotBlank() && !stunHost.isIpAddress()) {
-                        domainListDNSDirectForce.add("full:$stunHost")
-                    }
-                }
+            if (it is HysteriaBean) {
+                collectHysteriaRealmBypassDomains(it, domainListDNSDirectForce)
             }
         }
 
@@ -1237,23 +1127,6 @@ fun buildConfig(
                     makeSingBoxRule(domainListDNSDirectForce.toHashSet().toList())
                     server = "dns-direct"
                 })
-            }
-            // FakeIP exclude filter rules
-            if (useFakeDns && DataStore.fakeDnsExclude.isNotBlank()) {
-                val fakeExcludes = DataStore.fakeDnsExclude.listByLineOrComma()
-                val (remoteExcludes, directExcludes) = fakeExcludes.partition { it.startsWith("remote:") }
-                if (directExcludes.isNotEmpty()) {
-                    dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                        makeSingBoxRule(directExcludes.map { it.removePrefix("direct:") })
-                        server = "dns-direct"
-                    })
-                }
-                if (remoteExcludes.isNotEmpty()) {
-                    dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                        makeSingBoxRule(remoteExcludes.map { it.removePrefix("remote:") })
-                        server = "dns-remote"
-                    })
-                }
             }
         }
 
@@ -1478,4 +1351,44 @@ internal fun pickAvailableLocalTcpPort(
     } catch (_: Exception) {
         0
     }
+}
+
+private fun collectHysteriaRealmBypassDomains(
+    bean: HysteriaBean,
+    target: MutableList<String>,
+) {
+    if (bean.enableRealm != true) return
+    if (!bean.realmServerURL.isNullOrBlank()) {
+        try {
+            val host = java.net.URI(bean.realmServerURL).host
+            if (!host.isNullOrBlank() && !host.isIpAddress()) {
+                target.add("full:$host")
+            }
+        } catch (_: Exception) {}
+    }
+    bean.realmStunServers?.listByLineOrComma()?.forEach { stun ->
+        val stunHost = stun.substringBefore(":")
+        if (stunHost.isNotBlank() && !stunHost.isIpAddress()) {
+            target.add("full:$stunHost")
+        }
+    }
+}
+
+private fun parsePortsAndRanges(raw: String): Pair<MutableList<Int>, MutableList<String>> {
+    val ports = mutableListOf<Int>()
+    val ranges = mutableListOf<String>()
+    raw.listByLineOrComma().forEach { entry ->
+        if (entry.contains(":")) {
+            ranges.add(entry)
+        } else {
+            entry.toIntOrNull()?.let(ports::add)
+        }
+    }
+    return ports to ranges
+}
+
+internal fun anyToStringList(value: Any?): List<String> = when (value) {
+    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
+    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
+    else -> emptyList()
 }

@@ -98,8 +98,7 @@ object Util {
         }
 
         try {
-            var padded = str
-            while (padded.length % 4 != 0) padded += "="
+            val padded = str + "=".repeat((4 - str.length % 4) % 4)
             return java.util.Base64.getDecoder().decode(padded)
         } catch (_: Throwable) {
         }

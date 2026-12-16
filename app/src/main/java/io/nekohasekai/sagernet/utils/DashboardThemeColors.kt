@@ -146,26 +146,6 @@ object DashboardThemeColors {
         }
     }
 
-    fun buildSwitchThumbTint(palette: DashboardPalette): ColorStateList {
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(),
-        )
-        val uncheckedThumb = if (palette.isNight) Color.parseColor("#9CA3AF") else Color.WHITE
-        val colors = intArrayOf(palette.primary, uncheckedThumb)
-        return ColorStateList(states, colors)
-    }
-
-    fun buildSwitchTrackTint(palette: DashboardPalette): ColorStateList {
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(),
-        )
-        val checkedTrack = ColorUtils.setAlphaComponent(palette.primary, 110)
-        val uncheckedTrack = if (palette.isNight) Color.parseColor("#374151") else Color.parseColor("#D1D5DB")
-        return ColorStateList(states, intArrayOf(checkedTrack, uncheckedTrack))
-    }
-
     private fun resolveAttrColor(context: Context, @AttrRes attr: Int, fallback: Int): Int {
         val tv = TypedValue()
         if (!context.theme.resolveAttribute(attr, tv, true)) return fallback

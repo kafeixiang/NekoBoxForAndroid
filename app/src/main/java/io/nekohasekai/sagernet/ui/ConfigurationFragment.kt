@@ -521,130 +521,16 @@ class ConfigurationFragment @JvmOverloads constructor(
                 startFilesForResult(importFile, "*/*")
             }
 
-            R.id.action_new_socks -> {
-                startActivity(Intent(requireActivity(), SocksSettingsActivity::class.java))
-            }
-
-            R.id.action_new_http -> {
-                startActivity(Intent(requireActivity(), HttpSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ss -> {
-                startActivity(Intent(requireActivity(), ShadowsocksSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ssr -> {
-                startActivity(Intent(requireActivity(), ShadowsocksRSettingsActivity::class.java))
-            }
-
-            R.id.action_new_vmess -> {
-                startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java))
-            }
-
             R.id.action_new_vless -> {
                 startActivity(Intent(requireActivity(), VMessSettingsActivity::class.java).apply {
                     putExtra("vless", true)
                 })
             }
 
-            R.id.action_new_trojan -> {
-                startActivity(Intent(requireActivity(), TrojanSettingsActivity::class.java))
-            }
-
-            R.id.action_new_trojan_go -> {
-                startActivity(Intent(requireActivity(), TrojanGoSettingsActivity::class.java))
-            }
-
-            R.id.action_new_mieru -> {
-                startActivity(Intent(requireActivity(), MieruSettingsActivity::class.java))
-            }
-
-            R.id.action_new_naive -> {
-                startActivity(Intent(requireActivity(), NaiveSettingsActivity::class.java))
-            }
-
-            R.id.action_new_hysteria -> {
-                startActivity(Intent(requireActivity(), HysteriaSettingsActivity::class.java))
-            }
-
-            R.id.action_new_tuic -> {
-                startActivity(Intent(requireActivity(), TuicSettingsActivity::class.java))
-            }
-
-            R.id.action_new_juicity -> {
-                startActivity(Intent(requireActivity(), JuicitySettingsActivity::class.java))
-            }
-
-            R.id.action_new_trusttunnel -> {
-                startActivity(Intent(requireActivity(), TrustTunnelSettingsActivity::class.java))
-            }
-
-            R.id.action_new_shadowquic -> {
-                startActivity(Intent(requireActivity(), ShadowQUICSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ssh -> {
-                startActivity(Intent(requireActivity(), SSHSettingsActivity::class.java))
-            }
-
-            R.id.action_new_snell -> {
-                startActivity(Intent(requireActivity(), SnellSettingsActivity::class.java))
-            }
-
-            R.id.action_new_direct -> {
-                startActivity(Intent(requireActivity(), DirectSettingsActivity::class.java))
-            }
-
-            R.id.action_new_masque -> {
-                startActivity(Intent(requireActivity(), MASQUESettingsActivity::class.java))
-            }
-
-            R.id.action_new_openvpn -> {
-                startActivity(Intent(requireActivity(), OpenVPNSettingsActivity::class.java))
-            }
-
-            R.id.action_new_openconnect -> {
-                startActivity(Intent(requireActivity(), OpenConnectSettingsActivity::class.java))
-            }
-
-            R.id.action_new_ikev2 -> {
-                startActivity(Intent(requireActivity(), IKEv2SettingsActivity::class.java))
-            }
-
-            R.id.action_new_tailscale -> {
-                startActivity(Intent(requireActivity(), TailscaleSettingsActivity::class.java))
-            }
-
-            R.id.action_new_tailcat -> {
-                startActivity(Intent(requireActivity(), TailcatSettingsActivity::class.java))
-            }
-
-            R.id.action_new_tor -> {
-                startActivity(Intent(requireActivity(), TorSettingsActivity::class.java))
-            }
-
-            R.id.action_new_wg -> {
-                startActivity(Intent(requireActivity(), WireGuardSettingsActivity::class.java))
-            }
-
-            R.id.action_new_shadowtls -> {
-                startActivity(Intent(requireActivity(), ShadowTLSSettingsActivity::class.java))
-            }
-
-            R.id.action_new_anytls -> {
-                startActivity(Intent(requireActivity(), AnyTLSSettingsActivity::class.java))
-            }
-
-            R.id.action_new_config -> {
-                startActivity(Intent(requireActivity(), ConfigSettingActivity::class.java))
-            }
-
-            R.id.action_new_chain -> {
-                startActivity(Intent(requireActivity(), ChainSettingsActivity::class.java))
-            }
-
-            R.id.action_new_proxy_set -> {
-                startActivity(Intent(requireActivity(), ProxySetSettingsActivity::class.java))
+            in NEW_PROFILE_ACTIVITIES -> {
+                NEW_PROFILE_ACTIVITIES[item.itemId]?.let { activityClass ->
+                    startActivity(Intent(requireActivity(), activityClass))
+                }
             }
 
             R.id.action_update_subscription -> {
@@ -1319,26 +1205,6 @@ class ConfigurationFragment @JvmOverloads constructor(
                         ItemTouchHelper.UP or ItemTouchHelper.DOWN
                     }
                     return makeMovementFlags(dragFlags, 0) // No swipe flags
-                }
-
-                override fun getSwipeDirs(
-                    recyclerView: RecyclerView,
-                    viewHolder: RecyclerView.ViewHolder,
-                ): Int {
-                    return 0
-                }
-
-                override fun getDragDirs(
-                    recyclerView: RecyclerView,
-                    viewHolder: RecyclerView.ViewHolder,
-                ): Int {
-                    return if (isEnabled) {
-                        if (DataStore.groupLayoutMode == 1) {
-                            ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-                        } else {
-                            ItemTouchHelper.UP or ItemTouchHelper.DOWN
-                        }
-                    } else 0
                 }
 
                 override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
@@ -2361,6 +2227,41 @@ class ConfigurationFragment @JvmOverloads constructor(
     private fun cancelSearch(searchView: SearchView) {
         searchView.onActionViewCollapsed()
         searchView.clearFocus()
+    }
+
+    companion object {
+        private val NEW_PROFILE_ACTIVITIES: Map<Int, Class<out android.app.Activity>> = mapOf(
+            R.id.action_new_socks to SocksSettingsActivity::class.java,
+            R.id.action_new_http to HttpSettingsActivity::class.java,
+            R.id.action_new_ss to ShadowsocksSettingsActivity::class.java,
+            R.id.action_new_ssr to ShadowsocksRSettingsActivity::class.java,
+            R.id.action_new_vmess to VMessSettingsActivity::class.java,
+            R.id.action_new_trojan to TrojanSettingsActivity::class.java,
+            R.id.action_new_trojan_go to TrojanGoSettingsActivity::class.java,
+            R.id.action_new_mieru to MieruSettingsActivity::class.java,
+            R.id.action_new_naive to NaiveSettingsActivity::class.java,
+            R.id.action_new_hysteria to HysteriaSettingsActivity::class.java,
+            R.id.action_new_tuic to TuicSettingsActivity::class.java,
+            R.id.action_new_juicity to JuicitySettingsActivity::class.java,
+            R.id.action_new_trusttunnel to TrustTunnelSettingsActivity::class.java,
+            R.id.action_new_shadowquic to ShadowQUICSettingsActivity::class.java,
+            R.id.action_new_ssh to SSHSettingsActivity::class.java,
+            R.id.action_new_snell to SnellSettingsActivity::class.java,
+            R.id.action_new_direct to DirectSettingsActivity::class.java,
+            R.id.action_new_masque to MASQUESettingsActivity::class.java,
+            R.id.action_new_openvpn to OpenVPNSettingsActivity::class.java,
+            R.id.action_new_openconnect to OpenConnectSettingsActivity::class.java,
+            R.id.action_new_ikev2 to IKEv2SettingsActivity::class.java,
+            R.id.action_new_tailscale to TailscaleSettingsActivity::class.java,
+            R.id.action_new_tailcat to TailcatSettingsActivity::class.java,
+            R.id.action_new_tor to TorSettingsActivity::class.java,
+            R.id.action_new_wg to WireGuardSettingsActivity::class.java,
+            R.id.action_new_shadowtls to ShadowTLSSettingsActivity::class.java,
+            R.id.action_new_anytls to AnyTLSSettingsActivity::class.java,
+            R.id.action_new_config to ConfigSettingActivity::class.java,
+            R.id.action_new_chain to ChainSettingsActivity::class.java,
+            R.id.action_new_proxy_set to ProxySetSettingsActivity::class.java,
+        )
     }
 
 }

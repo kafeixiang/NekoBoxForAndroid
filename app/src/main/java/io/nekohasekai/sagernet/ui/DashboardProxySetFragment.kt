@@ -55,7 +55,6 @@ class DashboardProxySetFragment : NamedFragment(R.layout.layout_dashboard_proxie
                     } finally {
                         groupAdapter.setGroupTesting(group, false)
                         applySortAndSubmit(DashboardDaemonClient.proxyGroups.value)
-                        groupAdapter.notifyDataSetChanged()
                     }
                 }
             },
@@ -71,7 +70,6 @@ class DashboardProxySetFragment : NamedFragment(R.layout.layout_dashboard_proxie
                     } finally {
                         groupAdapter.setProxyTesting(proxy, false)
                         applySortAndSubmit(DashboardDaemonClient.proxyGroups.value)
-                        groupAdapter.notifyDataSetChanged()
                     }
                 }
             },
@@ -131,7 +129,6 @@ class DashboardProxySetFragment : NamedFragment(R.layout.layout_dashboard_proxie
                 }
             }
             applySortAndSubmit(DashboardDaemonClient.proxyGroups.value)
-            groupAdapter.notifyDataSetChanged()
         }
     }
 

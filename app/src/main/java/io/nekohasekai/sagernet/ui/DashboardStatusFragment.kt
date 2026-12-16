@@ -33,6 +33,7 @@ import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.databinding.LayoutDashboardStatusBinding
 import io.nekohasekai.sagernet.ktx.app
+import io.nekohasekai.sagernet.ktx.dp2px
 import io.nekohasekai.sagernet.utils.DashboardPalette
 import io.nekohasekai.sagernet.utils.DashboardThemeColors
 import io.nekohasekai.sagernet.utils.OutboundNameResolver
@@ -67,9 +68,27 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         NETWORK_INTERFACES("networkInterfaces", R.string.network_interfaces),
     }
 
+    private data class WidgetBinding(
+        val widget: Widget,
+        val card: MaterialCardView,
+        val hideBadge: View,
+    )
+
+    private data class VpnEndpointUiItem(
+        val tag: String,
+        val state: String,
+        val stateText: String,
+        val error: String,
+        val onAuthClick: (() -> Unit)?,
+        val onCancelAuthClick: (() -> Unit)?,
+        val tunnelRows: List<Pair<String, String>>,
+    )
+
     private var binding: LayoutDashboardStatusBinding? = null
+    private var widgetBindings: List<WidgetBinding> = emptyList()
     private var palette: DashboardPalette? = null
     private val hiddenWidgets = mutableSetOf<String>()
+    private val timestampFormatter by lazy { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     var isEditingMode = false
         private set
 
@@ -89,6 +108,19 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         super.onViewCreated(view, savedInstanceState)
         val b = LayoutDashboardStatusBinding.bind(view)
         binding = b
+        widgetBindings = listOf(
+            WidgetBinding(Widget.PROXY_SPEED, b.cardProxySpeed, b.badgeHideProxySpeed),
+            WidgetBinding(Widget.DIRECT_SPEED, b.cardDirectSpeed, b.badgeHideDirectSpeed),
+            WidgetBinding(Widget.TRAFFIC_USAGE, b.cardTrafficUsage, b.badgeHideTrafficUsage),
+            WidgetBinding(Widget.STATUS, b.cardCoreStatus, b.badgeHideCoreStatus),
+            WidgetBinding(Widget.SOURCE_ADDRESS, b.cardSourceAddress, b.badgeHideSourceAddress),
+            WidgetBinding(Widget.EXIT_IP, b.cardExitIP, b.badgeHideExitIP),
+            WidgetBinding(Widget.CLASH_MODE, b.cardClashMode, b.badgeHideClashMode),
+            WidgetBinding(Widget.TAILSCALE, b.cardTailscale, b.badgeHideTailscale),
+            WidgetBinding(Widget.OPENCONNECT, b.cardOpenConnect, b.badgeHideOpenConnect),
+            WidgetBinding(Widget.OPENVPN, b.cardOpenVPN, b.badgeHideOpenVPN),
+            WidgetBinding(Widget.NETWORK_INTERFACES, b.cardNetworkInterfaces, b.badgeHideNetworkInterfaces),
+        )
         val p = DashboardThemeColors.resolve(requireContext())
         palette = p
         applyThemePalette(b, p)
@@ -96,18 +128,9 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         loadHiddenWidgets()
 
         // 1. Setup Hide Badges
-        setupHideBadge(b.badgeHideProxySpeed, Widget.PROXY_SPEED.id)
-        setupHideBadge(b.badgeHideDirectSpeed, Widget.DIRECT_SPEED.id)
-        setupHideBadge(b.badgeHideTrafficUsage, Widget.TRAFFIC_USAGE.id)
-        setupHideBadge(b.badgeHideCoreStatus, Widget.STATUS.id)
-        setupHideBadge(b.badgeHideSourceAddress, Widget.SOURCE_ADDRESS.id)
-        setupHideBadge(b.badgeHideExitIP, Widget.EXIT_IP.id)
-        setupHideBadge(b.badgeHideClashMode, Widget.CLASH_MODE.id)
-        setupHideBadge(b.badgeHideSystemProxy, Widget.SYSTEM_PROXY.id)
-        setupHideBadge(b.badgeHideTailscale, Widget.TAILSCALE.id)
-        setupHideBadge(b.badgeHideOpenConnect, Widget.OPENCONNECT.id)
-        setupHideBadge(b.badgeHideOpenVPN, Widget.OPENVPN.id)
-        setupHideBadge(b.badgeHideNetworkInterfaces, Widget.NETWORK_INTERFACES.id)
+        for (wb in widgetBindings) {
+            setupHideBadge(wb.hideBadge, wb.widget.id)
+        }
 
         // 2. Source Address Mask & Copy
         b.btnToggleSourceMask.setOnClickListener {
@@ -126,21 +149,14 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         updateSourceAddressUI()
 
         // 3. Exit IP Detection & Mask
-        b.cardExitIP.setOnClickListener {
+        val refreshExitIp = View.OnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
                 DashboardDaemonClient.detectExitIP()
             }
         }
-        b.btnRefreshExitIP.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                DashboardDaemonClient.detectExitIP()
-            }
-        }
-        b.btnRefreshExitIPWrap.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                DashboardDaemonClient.detectExitIP()
-            }
-        }
+        b.cardExitIP.setOnClickListener(refreshExitIp)
+        b.btnRefreshExitIP.setOnClickListener(refreshExitIp)
+        b.btnRefreshExitIPWrap.setOnClickListener(refreshExitIp)
         b.btnToggleExitIPMask.setOnClickListener {
             isExitIPMasked = !isExitIPMasked
             b.btnToggleExitIPMask.setImageResource(
@@ -155,19 +171,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
             DashboardDaemonClient.clashMode.value,
         )
 
-        // 5. System Proxy Card
-        b.tvSystemProxyAddress.text = "127.0.0.1:${DataStore.mixedPort}"
-        b.switchSystemProxy.isChecked = (DataStore.serviceMode == Key.MODE_PROXY)
-        b.switchSystemProxy.setOnCheckedChangeListener { _, isChecked ->
-            DataStore.serviceMode = if (isChecked) Key.MODE_PROXY else Key.MODE_VPN
-            Snackbar.make(
-                b.root,
-                if (isChecked) "已切换为系统代理模式" else "已切换为 VPN 模式",
-                Snackbar.LENGTH_SHORT
-            ).show()
-        }
-
-        // 6. Network Interfaces Mask Toggle
+        // 5. Network Interfaces Mask Toggle
         b.btnToggleInterfacesMask.setOnClickListener {
             isInterfacesMasked = !isInterfacesMasked
             b.btnToggleInterfacesMask.setImageResource(
@@ -193,26 +197,12 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
     private fun applyThemePalette(b: LayoutDashboardStatusBinding, p: DashboardPalette) {
         b.scrollStatusRoot.setBackgroundColor(p.canvasBg)
 
-        val cards = listOf(
-            b.cardProxySpeed,
-            b.cardDirectSpeed,
-            b.cardTrafficUsage,
-            b.cardCoreStatus,
-            b.cardSourceAddress,
-            b.cardExitIP,
-            b.cardClashMode,
-            b.cardSystemProxy,
-            b.cardTailscale,
-            b.cardOpenConnect,
-            b.cardOpenVPN,
-            b.cardNetworkInterfaces,
-        )
-        val strokePx = dpToPx(1)
-        for (card in cards) {
-            card.strokeColor = p.cardStroke
-            card.strokeWidth = strokePx
-            card.cardElevation = 0f
-            card.setCardBackgroundColor(p.cardBg)
+        val strokePx = dp2px(1)
+        for (wb in widgetBindings) {
+            wb.card.strokeColor = p.cardStroke
+            wb.card.strokeWidth = strokePx
+            wb.card.cardElevation = 0f
+            wb.card.setCardBackgroundColor(p.cardBg)
         }
 
         // Speed cards & charts
@@ -247,10 +237,8 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         b.btnRefreshExitIP.imageTintList = ColorStateList.valueOf(p.onPrimary)
         b.pbExitIPLoading.indeterminateTintList = ColorStateList.valueOf(p.onPrimary)
 
-        // Clash Mode & System Proxy switch
+        // Clash Mode
         b.layoutClashModeButtons.background = null
-        b.switchSystemProxy.thumbTintList = DashboardThemeColors.buildSwitchThumbTint(p)
-        b.switchSystemProxy.trackTintList = DashboardThemeColors.buildSwitchTrackTint(p)
     }
 
     fun resetDashboardWidgets() {
@@ -626,135 +614,126 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         }
     }
 
-    // --- OpenConnect Card (1:1 with OpenConnectStatus) ---
+    // --- OpenConnect & OpenVPN Cards (unified) ---
 
     private fun bindOpenConnectCard(endpoints: List<OpenConnectEndpointStatus>) {
         val b = binding ?: return
-        val container = b.layoutOpenConnectEndpoints
-        container.removeAllViews()
-
-        if (endpoints.isEmpty()) {
-            b.tvOpenConnectPlaceholder.visibility = if (isEditingMode) View.VISIBLE else View.GONE
-            return
-        }
-        b.tvOpenConnectPlaceholder.visibility = View.GONE
-
         val context = requireContext()
-        for ((index, ep) in endpoints.withIndex()) {
-            if (index > 0) {
-                val divider = View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
-                        setMargins(0, dpToPx(8), 0, dpToPx(8))
-                    }
-                    setBackgroundColor(ContextCompat.getColor(context, R.color.material_grey_300))
-                }
-                container.addView(divider)
-            }
-
-            val epLayout = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-
-            if (endpoints.size > 1) {
-                val tvTag = TextView(context).apply {
-                    text = OutboundNameResolver.getDisplayName(ep.tag)
-                    setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1)
-                    typeface = Typeface.DEFAULT_BOLD
-                }
-                epLayout.addView(tvTag)
-            }
-
-            // State
-            val (statusText, statusColor) = when (ep.state.lowercase()) {
-                "connected" -> getString(R.string.vpn_status_connected) to R.color.material_green_500
-                "auth_pending" -> getString(R.string.vpn_status_auth_pending) to R.color.material_orange_500
-                "error" -> getString(R.string.vpn_status_error) to R.color.material_red_500
-                else -> ep.stateText.ifEmpty { getString(R.string.vpn_status_connecting) } to R.color.material_grey_600
-            }
-            epLayout.addView(createKeyValueRow(getString(R.string.status_status), statusText, statusColor))
-
-            if (ep.error.isNotEmpty()) {
-                val tvErr = TextView(context).apply {
-                    text = ep.error
-                    setTextColor(ContextCompat.getColor(context, R.color.material_red_500))
-                    setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = dpToPx(4)
-                    }
-                }
-                epLayout.addView(tvErr)
-            }
-
-            // Auth challenge action row (1:1 HUSI OpenConnect interactive auth)
-            ep.authChallenge?.let { challenge ->
-                val btnRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dpToPx(8) }
-                }
-                btnRow.addView(MaterialButton(context).apply {
-                    text = "完成认证"
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dpToPx(8)
-                    }
-                    setOnClickListener {
-                        VpnAuthDialogs.showOpenConnectAuthDialog(
-                            context = context,
-                            scope = viewLifecycleOwner.lifecycleScope,
-                            endpointTag = ep.tag,
-                            challenge = challenge,
-                        )
-                    }
-                })
-                btnRow.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                    text = getString(android.R.string.cancel)
-                    setOnClickListener {
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            DashboardDaemonClient.cancelOpenConnectAuthChallenge(ep.tag, challenge.id)
+        bindVpnEndpointCard(
+            container = b.layoutOpenConnectEndpoints,
+            placeholder = b.tvOpenConnectPlaceholder,
+            items = endpoints.map { ep ->
+                val challenge = ep.authChallenge
+                val rows = buildList {
+                    if (ep.state.equals("connected", ignoreCase = true)) {
+                        ep.tunnelInfo?.let { info ->
+                            if (info.server.isNotEmpty()) add(getString(R.string.server_address) to info.server)
+                            if (info.transport.isNotEmpty()) add(getString(R.string.transport) to info.transport)
+                            if (info.ipv4.isNotEmpty()) add("IPv4" to info.ipv4.joinToString(", "))
+                            if (info.ipv6.isNotEmpty()) add("IPv6" to info.ipv6.joinToString(", "))
+                            if (info.dns.isNotEmpty()) add(getString(R.string.dns) to info.dns.joinToString(", "))
+                            if (info.mtu > 0) add(getString(R.string.mtu) to info.mtu.toString())
+                            if (info.connectedSince > 0) {
+                                add(getString(R.string.connected_since) to timestampFormatter.format(Date(info.connectedSince * 1000)))
+                            }
                         }
                     }
-                })
-                epLayout.addView(btnRow)
-            }
-
-            // Tunnel Info (HUSI parity: only show when state == connected)
-            if (ep.state.equals("connected", ignoreCase = true)) {
-                ep.tunnelInfo?.let { info ->
-                    if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
-                    if (info.transport.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.transport), info.transport))
-                    if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
-                    if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
-                    if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
-                    if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
-                    if (info.connectedSince > 0) {
-                        val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
-                        epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
-                    }
                 }
-            }
-
-            container.addView(epLayout)
-        }
+                VpnEndpointUiItem(
+                    tag = ep.tag,
+                    state = ep.state,
+                    stateText = ep.stateText,
+                    error = ep.error,
+                    onAuthClick = challenge?.let { ch ->
+                        {
+                            VpnAuthDialogs.showOpenConnectAuthDialog(
+                                context = context,
+                                scope = viewLifecycleOwner.lifecycleScope,
+                                endpointTag = ep.tag,
+                                challenge = ch,
+                            )
+                        }
+                    },
+                    onCancelAuthClick = challenge?.let { ch ->
+                        {
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                DashboardDaemonClient.cancelOpenConnectAuthChallenge(ep.tag, ch.id)
+                            }
+                        }
+                    },
+                    tunnelRows = rows,
+                )
+            },
+        )
     }
-
-    // --- OpenVPN Card (1:1 with OpenVPNStatus) ---
 
     private fun bindOpenVPNCard(endpoints: List<OpenVPNEndpointStatus>) {
         val b = binding ?: return
-        val container = b.layoutOpenVPNEndpoints
-        container.removeAllViews()
+        val context = requireContext()
+        bindVpnEndpointCard(
+            container = b.layoutOpenVPNEndpoints,
+            placeholder = b.tvOpenVPNPlaceholder,
+            items = endpoints.map { ep ->
+                val challenge = ep.challenge
+                val rows = buildList {
+                    if (ep.state.equals("connected", ignoreCase = true)) {
+                        ep.tunnelInfo?.let { info ->
+                            if (info.server.isNotEmpty()) add(getString(R.string.server_address) to info.server)
+                            if (info.network.isNotEmpty()) add(getString(R.string.network) to info.network)
+                            if (info.cipher.isNotEmpty()) add(getString(R.string.cipher) to info.cipher)
+                            if (info.ipv4.isNotEmpty()) add("IPv4" to info.ipv4.joinToString(", "))
+                            if (info.ipv6.isNotEmpty()) add("IPv6" to info.ipv6.joinToString(", "))
+                            if (info.dns.isNotEmpty()) add(getString(R.string.dns) to info.dns.joinToString(", "))
+                            if (info.mtu > 0) add(getString(R.string.mtu) to info.mtu.toString())
+                            if (info.connectedSince > 0) {
+                                add(getString(R.string.connected_since) to timestampFormatter.format(Date(info.connectedSince * 1000)))
+                            }
+                        }
+                    }
+                }
+                VpnEndpointUiItem(
+                    tag = ep.tag,
+                    state = ep.state,
+                    stateText = ep.stateText,
+                    error = ep.error,
+                    onAuthClick = challenge?.let { ch ->
+                        {
+                            VpnAuthDialogs.showOpenVPNAuthDialog(
+                                context = context,
+                                fragmentManager = parentFragmentManager,
+                                scope = viewLifecycleOwner.lifecycleScope,
+                                endpointTag = ep.tag,
+                                challenge = ch,
+                            )
+                        }
+                    },
+                    onCancelAuthClick = challenge?.let { ch ->
+                        {
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                DashboardDaemonClient.cancelOpenVPNChallenge(ep.tag, ch.id)
+                            }
+                        }
+                    },
+                    tunnelRows = rows,
+                )
+            },
+        )
+    }
 
-        if (endpoints.isEmpty()) {
-            b.tvOpenVPNPlaceholder.visibility = if (isEditingMode) View.VISIBLE else View.GONE
+    private fun bindVpnEndpointCard(
+        container: LinearLayout,
+        placeholder: View,
+        items: List<VpnEndpointUiItem>,
+    ) {
+        container.removeAllViews()
+        if (items.isEmpty()) {
+            placeholder.visibility = if (isEditingMode) View.VISIBLE else View.GONE
             return
         }
-        b.tvOpenVPNPlaceholder.visibility = View.GONE
+        placeholder.visibility = View.GONE
 
         val context = requireContext()
-        for ((index, ep) in endpoints.withIndex()) {
+        for ((index, ep) in items.withIndex()) {
             if (index > 0) {
                 val divider = View(context).apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
@@ -770,7 +749,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             }
 
-            if (endpoints.size > 1) {
+            if (items.size > 1) {
                 val tvTag = TextView(context).apply {
                     text = OutboundNameResolver.getDisplayName(ep.tag)
                     setTextAppearance(context, com.google.android.material.R.style.TextAppearance_MaterialComponents_Subtitle1)
@@ -799,8 +778,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                 epLayout.addView(tvErr)
             }
 
-            // Auth challenge action row (1:1 HUSI OpenVPN interactive challenge)
-            ep.challenge?.let { challenge ->
+            if (ep.onAuthClick != null && ep.onCancelAuthClick != null) {
                 val btnRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     layoutParams = LinearLayout.LayoutParams(
@@ -813,41 +791,17 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginEnd = dpToPx(8)
                     }
-                    setOnClickListener {
-                        VpnAuthDialogs.showOpenVPNAuthDialog(
-                            context = context,
-                            fragmentManager = parentFragmentManager,
-                            scope = viewLifecycleOwner.lifecycleScope,
-                            endpointTag = ep.tag,
-                            challenge = challenge,
-                        )
-                    }
+                    setOnClickListener { ep.onAuthClick.invoke() }
                 })
                 btnRow.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = getString(android.R.string.cancel)
-                    setOnClickListener {
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            DashboardDaemonClient.cancelOpenVPNChallenge(ep.tag, challenge.id)
-                        }
-                    }
+                    setOnClickListener { ep.onCancelAuthClick.invoke() }
                 })
                 epLayout.addView(btnRow)
             }
 
-            if (ep.state.equals("connected", ignoreCase = true)) {
-                ep.tunnelInfo?.let { info ->
-                    if (info.server.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.server_address), info.server))
-                    if (info.network.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.network), info.network))
-                    if (info.cipher.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.cipher), info.cipher))
-                    if (info.ipv4.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv4", info.ipv4.joinToString(", ")))
-                    if (info.ipv6.isNotEmpty()) epLayout.addView(createKeyValueRow("IPv6", info.ipv6.joinToString(", ")))
-                    if (info.dns.isNotEmpty()) epLayout.addView(createKeyValueRow(getString(R.string.dns), info.dns.joinToString(", ")))
-                    if (info.mtu > 0) epLayout.addView(createKeyValueRow(getString(R.string.mtu), info.mtu.toString()))
-                    if (info.connectedSince > 0) {
-                        val timeStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(info.connectedSince * 1000))
-                        epLayout.addView(createKeyValueRow(getString(R.string.connected_since), timeStr))
-                    }
-                }
+            for ((label, value) in ep.tunnelRows) {
+                epLayout.addView(createKeyValueRow(label, value))
             }
 
             container.addView(epLayout)
@@ -947,18 +901,9 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
         // 1. Hide Badges visibility
         val badgeVisibility = if (isEditingMode) View.VISIBLE else View.GONE
-        b.badgeHideProxySpeed.visibility = badgeVisibility
-        b.badgeHideDirectSpeed.visibility = badgeVisibility
-        b.badgeHideTrafficUsage.visibility = badgeVisibility
-        b.badgeHideCoreStatus.visibility = badgeVisibility
-        b.badgeHideSourceAddress.visibility = badgeVisibility
-        b.badgeHideExitIP.visibility = badgeVisibility
-        b.badgeHideClashMode.visibility = badgeVisibility
-        b.badgeHideSystemProxy.visibility = badgeVisibility
-        b.badgeHideTailscale.visibility = badgeVisibility
-        b.badgeHideOpenConnect.visibility = badgeVisibility
-        b.badgeHideOpenVPN.visibility = badgeVisibility
-        b.badgeHideNetworkInterfaces.visibility = badgeVisibility
+        for (wb in widgetBindings) {
+            wb.hideBadge.visibility = badgeVisibility
+        }
 
         // 3. Dynamic content flags
         val hasTailscale = DashboardDaemonClient.tailscaleEndpoints.value.isNotEmpty()
@@ -1000,18 +945,10 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
         val hasClashModes = DashboardDaemonClient.clashModes.value.isNotEmpty()
         val showClash = (Widget.CLASH_MODE.id !in hiddenWidgets) && (isEditingMode || hasClashModes)
-        // HUSI parity: SystemProxy widget is Desktop-only and hidden on Android
-        val showSysProxy = false
-        bindTwoColumnSmallRow(
-            b.rowClashAndSystemProxy,
-            b.containerClashMode,
-            b.containerSystemProxy,
-            b.cardClashMode,
-            b.cardSystemProxy,
-            b.spacerClashHalf,
-            showClash,
-            showSysProxy,
-        )
+        b.rowClashAndSystemProxy.visibility = if (showClash) View.VISIBLE else View.GONE
+        b.containerClashMode.visibility = if (showClash) View.VISIBLE else View.GONE
+        b.spacerClashHalf.visibility = if (showClash) View.VISIBLE else View.GONE
+        b.cardClashMode.minimumHeight = 0
 
         val showTailscale = (Widget.TAILSCALE.id !in hiddenWidgets) && (isEditingMode || hasTailscale)
         b.containerTailscale.visibility = if (showTailscale) View.VISIBLE else View.GONE
@@ -1219,12 +1156,11 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         flushHalfRow()
     }
 
-    private fun dpToPx(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
-    }
+    private fun dpToPx(dp: Int): Int = dp2px(dp)
 
     override fun onDestroyView() {
         super.onDestroyView()
+        widgetBindings = emptyList()
         binding = null
     }
 }

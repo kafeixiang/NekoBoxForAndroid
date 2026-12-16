@@ -912,12 +912,6 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
     return OutboundTLSOptions().apply {
         enabled = true
         insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
-        if (try { DataStore.enableTLSFragment } catch (_: Throwable) { false }) {
-            fragment = true
-        }
-        if (try { DataStore.tlsRecordFragment } catch (_: Throwable) { false }) {
-            record_fragment = true
-        }
         if (!bean.sni.isNullOrBlank()) server_name = bean.sni
         if (!bean.alpn.isNullOrBlank()) alpn = bean.alpn.listByLineOrComma()
         if (!bean.certificates.isNullOrBlank()) {

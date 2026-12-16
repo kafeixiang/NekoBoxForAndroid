@@ -96,6 +96,8 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
+    private var isReauthenticating = false
+
     private fun bindEndpoint(ep: TailscaleEndpointStatus) {
         val context = requireContext()
         endpointTag = ep.tag
@@ -184,11 +186,14 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         // When Running && !keyAuth, Reauthenticate and Logout live inside "This Device" detail sheet.
         if (ep.canReauthenticateOnEndpoint) {
             binding.btnReauthenticateTailscale.visibility = View.VISIBLE
-            binding.btnReauthenticateTailscale.isEnabled = true
+            binding.btnReauthenticateTailscale.isEnabled = !isReauthenticating
             binding.btnReauthenticateTailscale.setOnClickListener {
+                if (isReauthenticating) return@setOnClickListener
+                isReauthenticating = true
                 binding.btnReauthenticateTailscale.isEnabled = false
                 viewLifecycleOwner.lifecycleScope.launch {
                     val ok = DashboardDaemonClient.tailscaleReauthenticate(ep.tag)
+                    isReauthenticating = false
                     if (_binding != null) {
                         binding.btnReauthenticateTailscale.isEnabled = true
                         if (!ok) {
@@ -200,7 +205,6 @@ class TailscaleEndpointBottomSheet : BottomSheetDialogFragment() {
         } else {
             binding.btnReauthenticateTailscale.visibility = View.GONE
         }
-        binding.btnLogoutTailscale.visibility = View.GONE
 
         // Peers (grouped by TailscaleUserGroup like HUSI)
         if (ep.peers.isNotEmpty()) {

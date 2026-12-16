@@ -160,32 +160,23 @@ func (o *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 // https://github.com/juicity/juicity/blob/412dbe43e091788c5464eb2d6e9c169bdf39f19c/cmd/client/run.go#L86-L96
 func tryDecodeBase64(raw string) ([]byte, error) {
 	var errors []error
-	var b []byte
-	b, err := base64.URLEncoding.DecodeString(raw)
-	if err == nil {
-		return b, nil
+	for _, enc := range []*base64.Encoding{
+		base64.URLEncoding,
+		base64.RawURLEncoding,
+		base64.StdEncoding,
+		base64.RawStdEncoding,
+	} {
+		if b, err := enc.DecodeString(raw); err == nil {
+			return b, nil
+		} else {
+			errors = append(errors, err)
+		}
 	}
-	errors = append(errors, err)
-	b, err = base64.RawURLEncoding.DecodeString(raw)
-	if err == nil {
+	if b, err := hex.DecodeString(raw); err == nil {
 		return b, nil
+	} else {
+		errors = append(errors, err)
 	}
-	errors = append(errors, err)
-	b, err = base64.StdEncoding.DecodeString(raw)
-	if err == nil {
-		return b, nil
-	}
-	errors = append(errors, err)
-	b, err = base64.RawStdEncoding.DecodeString(raw)
-	if err == nil {
-		return b, nil
-	}
-	errors = append(errors, err)
-	b, err = hex.DecodeString(raw)
-	if err == nil {
-		return b, nil
-	}
-	errors = append(errors, err)
 	return nil, E.Cause(E.Errors(errors...), "try decoding base64")
 }
 

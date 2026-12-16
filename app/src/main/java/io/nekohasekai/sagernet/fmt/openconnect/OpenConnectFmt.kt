@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.fmt.openconnect
 
+import io.nekohasekai.sagernet.fmt.anyToStringList
+
 import io.nekohasekai.sagernet.ktx.applyDefaultValues
 import io.nekohasekai.sagernet.ktx.blankAsNull
 import io.nekohasekai.sagernet.ktx.unUrlSafe
@@ -181,12 +183,6 @@ fun buildSingBoxEndpointOpenConnectBean(bean: OpenConnectBean): SingBoxOptions.E
             mca_key_password = bean.mcaKeyPassword.blankAsNull()
         }
     }
-}
-
-private fun anyToStringList(value: Any?): List<String> = when (value) {
-    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
-    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
-    else -> emptyList()
 }
 
 fun parseOpenConnectEndpoint(map: Map<String, Any?>): OpenConnectBean = OpenConnectBean().apply {

@@ -47,10 +47,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.yaml.snakeyaml.LoaderOptions
-import org.yaml.snakeyaml.TypeDescription
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
-import org.yaml.snakeyaml.error.YAMLException
 import java.io.StringReader
 import androidx.core.net.toUri
 
@@ -1025,7 +1023,7 @@ object RawUpdater : GroupUpdater() {
                                     "system-interface", "system" -> {
                                         bean.systemInterface = opt.value.toString() == "true" || opt.value.toString() == "1"
                                     }
-                                    "allowed-ips", "allowed_ips", "allowedips" -> {
+                                    "allowed-ips", "allowedips" -> {
                                         bean.allowedIps = when (val v = opt.value) {
                                             is List<*> -> v.mapNotNull { it?.toString() }.joinToString("\n")
                                             else -> v.toString().replace(",", "\n")

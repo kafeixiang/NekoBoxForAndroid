@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.fmt.masque
 
+import io.nekohasekai.sagernet.fmt.anyToStringList
 import io.nekohasekai.sagernet.ktx.blankAsNull
 import io.nekohasekai.sagernet.ktx.isIpAddressV6
 import io.nekohasekai.sagernet.ktx.urlSafe
@@ -23,7 +24,6 @@ fun parseMASQUE(url: String): MASQUEBean {
         ?: error("Invalid MASQUE URL: $url")
 
     return MASQUEBean().apply {
-        initializeDefaultValues()
         serverAddress = link.host
         serverPort = link.port
         if (link.username.isNotEmpty()) username = link.username
@@ -134,12 +134,6 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
     }
 }
 
-private fun masqueAnyToStringList(value: Any?): List<String> = when (value) {
-    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
-    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
-    else -> emptyList()
-}
-
 @Suppress("UNCHECKED_CAST")
 fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply {
     enableTLS = false
@@ -162,7 +156,7 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
     map["capsule_include_context_id"]?.let {
         if (!it.toString().toBoolean()) warp = true
     }
-    localAddress = masqueAnyToStringList(map["address"]).joinToString("\n")
+    localAddress = anyToStringList(map["address"]).joinToString("\n")
     map["mtu"]?.toString()?.toIntOrNull()?.let { mtu = it }
 
     val parsedHeaders = (map["headers"] as? Map<*, *>)?.let { raw ->
@@ -170,7 +164,7 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
             for ((k, v) in raw) {
                 val key = k?.toString()?.trim().orEmpty()
                 if (key.isEmpty()) continue
-                val values = masqueAnyToStringList(v)
+                val values = anyToStringList(v)
                 if (values.isNotEmpty()) {
                     put(key, values.toMutableList())
                 }
@@ -184,8 +178,8 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
             serverName = tlsMap["server_name"]?.toString().orEmpty()
             allowInsecure = tlsMap["insecure"]?.toString().toBoolean()
             disableSNI = tlsMap["disable_sni"]?.toString().toBoolean()
-            alpn = masqueAnyToStringList(tlsMap["alpn"]).joinToString(",")
-            certificates = masqueAnyToStringList(tlsMap["certificate"]).joinToString("\n")
+            alpn = anyToStringList(tlsMap["alpn"]).joinToString(",")
+            certificates = anyToStringList(tlsMap["certificate"]).joinToString("\n")
             (tlsMap["utls"] as? Map<*, *>)?.let { utlsMap ->
                 if (utlsMap["enabled"]?.toString().toBoolean()) {
                     utlsFingerprint = utlsMap["fingerprint"]?.toString().orEmpty()

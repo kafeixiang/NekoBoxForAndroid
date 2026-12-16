@@ -30,9 +30,6 @@ fun parseShadowsocks(url: String): ShadowsocksBean {
                     ).newBuilder().fragment(url.substringAfter("#")).build()
         }
 
-        val uotParam = link.queryParameter("uot") ?: link.queryParameter("udp-over-tcp")
-        val uotVerParam = link.queryParameter("uot_version") ?: link.queryParameter("uot-version")
-
         // ss-android style
 
         if (link.password.isNotBlank()) {
@@ -43,12 +40,7 @@ fun parseShadowsocks(url: String): ShadowsocksBean {
                 password = link.password
                 plugin = link.queryParameter("plugin") ?: ""
                 name = link.fragment
-                if (uotParam != null) {
-                    sUoT = uotParam == "1" || uotParam.equals("true", ignoreCase = true)
-                }
-                if (uotVerParam != null) {
-                    sUoTVersion = uotVerParam.toIntOrNull() ?: 2
-                }
+                applyUoTQueryParams(link)
                 fixPluginName()
             }
         }
@@ -62,12 +54,7 @@ fun parseShadowsocks(url: String): ShadowsocksBean {
             password = methodAndPswd.substringAfter(":")
             plugin = link.queryParameter("plugin") ?: ""
             name = link.fragment
-            if (uotParam != null) {
-                sUoT = uotParam == "1" || uotParam.equals("true", ignoreCase = true)
-            }
-            if (uotVerParam != null) {
-                sUoTVersion = uotVerParam.toIntOrNull() ?: 2
-            }
+            applyUoTQueryParams(link)
             fixPluginName()
         }
     } else {
@@ -79,27 +66,30 @@ fun parseShadowsocks(url: String): ShadowsocksBean {
         val link = ("https://" + v2Url.substringAfter("ss://")
             .decodeBase64UrlSafe()).toHttpUrlOrNull() ?: error("invalid v2rayN link $url")
 
-        val uotParam = link.queryParameter("uot") ?: link.queryParameter("udp-over-tcp")
-        val uotVerParam = link.queryParameter("uot_version") ?: link.queryParameter("uot-version")
-
         return ShadowsocksBean().apply {
             serverAddress = link.host
             serverPort = link.port
             method = link.username
             password = link.password
             plugin = link.queryParameter("plugin") ?: ""
-            if (uotParam != null) {
-                sUoT = uotParam == "1" || uotParam.equals("true", ignoreCase = true)
-            }
-            if (uotVerParam != null) {
-                sUoTVersion = uotVerParam.toIntOrNull() ?: 2
-            }
+            applyUoTQueryParams(link)
             val remarks = url.substringAfter("#").unUrlSafe()
             if (remarks.isNotBlank()) name = remarks
             fixPluginName()
         }
     }
 
+}
+
+private fun ShadowsocksBean.applyUoTQueryParams(link: okhttp3.HttpUrl) {
+    val uotParam = link.queryParameter("uot") ?: link.queryParameter("udp-over-tcp")
+    val uotVerParam = link.queryParameter("uot_version") ?: link.queryParameter("uot-version")
+    if (uotParam != null) {
+        sUoT = uotParam == "1" || uotParam.equals("true", ignoreCase = true)
+    }
+    if (uotVerParam != null) {
+        sUoTVersion = uotVerParam.toIntOrNull() ?: 2
+    }
 }
 
 fun ShadowsocksBean.toUri(): String {

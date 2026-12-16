@@ -20,29 +20,31 @@ import io.nekohasekai.sagernet.utils.PackageCache
 import java.util.concurrent.ConcurrentHashMap
 
 object AppIconCache {
+    private val UID_REGEX = Regex("\\((\\d+)\\)")
     private val iconCache = ConcurrentHashMap<String, Drawable>()
     private val labelCache = ConcurrentHashMap<String, String>()
+
+    internal fun extractPackageCandidate(raw: String): String? {
+        if (raw.isBlank() || raw.startsWith("uid:")) return null
+        return raw.substringBefore(" ")
+            .substringBefore("(")
+            .substringBefore(":")
+            .substringAfterLast("/")
+            .trim()
+            .takeIf { it.isNotEmpty() }
+    }
 
     fun getAppInfo(processPath: String?, process: String?, uid: Int, pm: PackageManager): Pair<String?, Drawable?> {
         val path = processPath.orEmpty()
         val proc = process.orEmpty()
 
         // 1. Extract UID from "(12345)" in processPath or process
-        val uidRegex = "\\((\\d+)\\)".toRegex()
-        val extractedUid = uidRegex.find(path)?.groupValues?.get(1)?.toIntOrNull()
-            ?: uidRegex.find(proc)?.groupValues?.get(1)?.toIntOrNull()
+        val extractedUid = UID_REGEX.find(path)?.groupValues?.get(1)?.toIntOrNull()
+            ?: UID_REGEX.find(proc)?.groupValues?.get(1)?.toIntOrNull()
             ?: if (uid > 0) uid else -1
 
         // 2. Extract package name candidate
-        val rawCandidate = when {
-            path.isNotBlank() && !path.startsWith("uid:") -> {
-                path.substringBefore(" ").substringBefore("(").substringBefore(":").substringAfterLast("/").trim()
-            }
-            proc.isNotBlank() && !proc.startsWith("uid:") -> {
-                proc.substringBefore(" ").substringBefore("(").substringBefore(":").substringAfterLast("/").trim()
-            }
-            else -> null
-        }
+        val rawCandidate = extractPackageCandidate(path) ?: extractPackageCandidate(proc)
 
         // 3. Resolve target package name
         val targetPkg = when {
@@ -98,6 +100,19 @@ class DashboardConnectionsAdapter(
     private val onCloseConnection: (String) -> Unit,
 ) : ListAdapter<ConnectionItem, DashboardConnectionsAdapter.ConnViewHolder>(ConnDiffCallback) {
 
+    private var cachedPalette: io.nekohasekai.sagernet.utils.DashboardPalette? = null
+    private var cachedUiMode: Int = -1
+
+    private fun resolvePalette(context: android.content.Context): io.nekohasekai.sagernet.utils.DashboardPalette {
+        val uiMode = context.resources.configuration.uiMode
+        val existing = cachedPalette
+        if (existing != null && cachedUiMode == uiMode) return existing
+        return DashboardThemeColors.resolve(context).also {
+            cachedPalette = it
+            cachedUiMode = uiMode
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ConnViewHolder {
         val binding = ItemDashboardConnectionBinding.inflate(
             LayoutInflater.from(parent.context),
@@ -117,7 +132,7 @@ class DashboardConnectionsAdapter(
 
         fun bind(item: ConnectionItem) {
             val context = binding.root.context
-            val p = DashboardThemeColors.resolve(context)
+            val p = resolvePalette(context)
 
             binding.cardConnection.setCardBackgroundColor(p.cardBg)
             binding.cardConnection.strokeColor = p.cardStroke

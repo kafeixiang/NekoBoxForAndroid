@@ -472,18 +472,7 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                 if (!bean.alpn.isNullOrBlank()) {
                     alpn = bean.alpn.listByLineOrComma()
                 }
-                if (!bean.caText.isNullOrBlank()) {
-                    val cert = bean.caText.trim()
-                    if (isCertSha256PinString(cert)) {
-                        certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
-                    } else {
-                        certificate = bean.caText
-                    }
-                }
-                if (!bean.pinSHA256.isNullOrBlank()) {
-                    certificate_sha256 = normalizeCertSha256Pins(bean.pinSHA256).takeIf { it.isNotEmpty() }
-                }
-                insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
+                applyHysteriaTlsCertAndPin(bean)
                 enabled = true
             }
         }
@@ -576,24 +565,28 @@ fun buildSingBoxOutboundHysteriaBean(bean: HysteriaBean): SingBoxOptions.SingBox
                     } catch (_: Exception) {}
                 }
                 alpn = listOf("h3")
-                if (!bean.caText.isNullOrBlank()) {
-                    val cert = bean.caText.trim()
-                    if (isCertSha256PinString(cert)) {
-                        certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
-                    } else {
-                        certificate = bean.caText
-                    }
-                }
-                if (!bean.pinSHA256.isNullOrBlank()) {
-                    certificate_sha256 = normalizeCertSha256Pins(bean.pinSHA256).takeIf { it.isNotEmpty() }
-                }
-                insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
+                applyHysteriaTlsCertAndPin(bean)
                 enabled = true
             }
         }
 
         else -> error("error_version $bean.protocolVersion")
     }
+}
+
+private fun SingBoxOptions.OutboundTLSOptions.applyHysteriaTlsCertAndPin(bean: HysteriaBean) {
+    if (!bean.caText.isNullOrBlank()) {
+        val cert = bean.caText.trim()
+        if (isCertSha256PinString(cert)) {
+            certificate_sha256 = normalizeCertSha256Pins(cert).takeIf { it.isNotEmpty() }
+        } else {
+            certificate = bean.caText
+        }
+    }
+    if (!bean.pinSHA256.isNullOrBlank()) {
+        certificate_sha256 = normalizeCertSha256Pins(bean.pinSHA256).takeIf { it.isNotEmpty() }
+    }
+    insecure = bean.allowInsecure == true || (try { DataStore.globalAllowInsecure } catch (_: Throwable) { false })
 }
 
 fun hopPortsToSingboxList(s: String): List<String> {

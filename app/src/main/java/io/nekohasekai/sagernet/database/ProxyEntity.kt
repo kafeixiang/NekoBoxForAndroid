@@ -541,20 +541,14 @@ data class ProxyEntity(
 
     fun haveStandardLink(): Boolean {
         return when (requireBean()) {
-            is SSHBean -> false
-            is WireGuardBean -> true
-            is ShadowTLSBean -> true
-            is MieruBean -> false
-            is NekoBean -> false
-            is ConfigBean -> false
-            is DirectBean -> false
-            is OpenVPNBean -> false
-            is IKEv2Bean -> false
+            is SSHBean,
+            is MieruBean,
+            is NekoBean,
+            is ConfigBean,
+            is DirectBean,
+            is OpenVPNBean,
+            is IKEv2Bean,
             is ProxySetBean -> false
-            is OpenConnectBean -> true
-            is TailscaleBean -> true
-            is TailcatBean -> true
-            is TorBean -> true
             else -> true
         }
     }
@@ -652,7 +646,6 @@ data class ProxyEntity(
     fun canRunOrInternal(): Boolean {
         if (!needExternal()) return true
         val pluginId = when (type) {
-            TYPE_TROJAN_GO -> "trojan-go-plugin"
             TYPE_MIERU -> "mieru-plugin"
             TYPE_NAIVE -> "naive-plugin"
             TYPE_HYSTERIA -> "hysteria-plugin"
@@ -663,78 +656,65 @@ data class ProxyEntity(
         return Plugins.getPluginExternal(pluginId) != null
     }
 
+    private fun buildMultiplexOptions(
+        enableMux: Boolean?,
+        muxPadding: Boolean?,
+        muxType: Int?,
+        muxMode: Int?,
+        muxMaxConnections: Int?,
+        muxMinStreams: Int?,
+        muxConcurrency: Int?,
+        muxBrutal: Boolean?,
+        muxBrutalUpMbps: Int?,
+        muxBrutalDownMbps: Int?,
+    ) = MultiplexOptions().apply {
+        enabled = enableMux
+        padding = muxPadding
+        protocol = when (muxType) {
+            1 -> "smux"
+            2 -> "yamux"
+            else -> "h2mux"
+        }
+        // muxMode 0: max_streams mode, 1: connections mode
+        if (muxMode == 1) {
+            max_connections = muxMaxConnections
+            min_streams = muxMinStreams
+        } else {
+            max_streams = muxConcurrency
+        }
+        if (muxBrutal == true) {
+            brutal = BrutalOptions().apply {
+                enabled = true
+                up_mbps = muxBrutalUpMbps
+                down_mbps = muxBrutalDownMbps
+            }
+        }
+    }
+
     fun singMux(): MultiplexOptions? {
         return when (type) {
-            TYPE_VMESS -> MultiplexOptions().apply {
-                enabled = vmessBean!!.enableMux
-                padding = vmessBean!!.muxPadding
-                protocol = when (vmessBean!!.muxType) {
-                    1 -> "smux"
-                    2 -> "yamux"
-                    else -> "h2mux"
-                }
-                // muxMode 0: max_streams mode, 1: connections mode
-                if (vmessBean!!.muxMode == 1) {
-                    max_connections = vmessBean!!.muxMaxConnections
-                    min_streams = vmessBean!!.muxMinStreams
-                } else {
-                    max_streams = vmessBean!!.muxConcurrency
-                }
-                if (vmessBean!!.muxBrutal == true) {
-                    brutal = BrutalOptions().apply {
-                        enabled = true
-                        up_mbps = vmessBean!!.muxBrutalUpMbps
-                        down_mbps = vmessBean!!.muxBrutalDownMbps
-                    }
-                }
+            TYPE_VMESS -> vmessBean!!.let {
+                buildMultiplexOptions(
+                    it.enableMux, it.muxPadding, it.muxType, it.muxMode,
+                    it.muxMaxConnections, it.muxMinStreams, it.muxConcurrency,
+                    it.muxBrutal, it.muxBrutalUpMbps, it.muxBrutalDownMbps,
+                )
             }
 
-            TYPE_TROJAN -> MultiplexOptions().apply {
-                enabled = trojanBean!!.enableMux
-                padding = trojanBean!!.muxPadding
-                protocol = when (trojanBean!!.muxType) {
-                    1 -> "smux"
-                    2 -> "yamux"
-                    else -> "h2mux"
-                }
-                // muxMode 0: max_streams mode, 1: connections mode
-                if (trojanBean!!.muxMode == 1) {
-                    max_connections = trojanBean!!.muxMaxConnections
-                    min_streams = trojanBean!!.muxMinStreams
-                } else {
-                    max_streams = trojanBean!!.muxConcurrency
-                }
-                if (trojanBean!!.muxBrutal == true) {
-                    brutal = BrutalOptions().apply {
-                        enabled = true
-                        up_mbps = trojanBean!!.muxBrutalUpMbps
-                        down_mbps = trojanBean!!.muxBrutalDownMbps
-                    }
-                }
+            TYPE_TROJAN -> trojanBean!!.let {
+                buildMultiplexOptions(
+                    it.enableMux, it.muxPadding, it.muxType, it.muxMode,
+                    it.muxMaxConnections, it.muxMinStreams, it.muxConcurrency,
+                    it.muxBrutal, it.muxBrutalUpMbps, it.muxBrutalDownMbps,
+                )
             }
 
-            TYPE_SS -> MultiplexOptions().apply {
-                enabled = ssBean!!.enableMux
-                padding = ssBean!!.muxPadding
-                protocol = when (ssBean!!.muxType) {
-                    1 -> "smux"
-                    2 -> "yamux"
-                    else -> "h2mux"
-                }
-                // muxMode 0: max_streams mode, 1: connections mode
-                if (ssBean!!.muxMode == 1) {
-                    max_connections = ssBean!!.muxMaxConnections
-                    min_streams = ssBean!!.muxMinStreams
-                } else {
-                    max_streams = ssBean!!.muxConcurrency
-                }
-                if (ssBean!!.muxBrutal == true) {
-                    brutal = BrutalOptions().apply {
-                        enabled = true
-                        up_mbps = ssBean!!.muxBrutalUpMbps
-                        down_mbps = ssBean!!.muxBrutalDownMbps
-                    }
-                }
+            TYPE_SS -> ssBean!!.let {
+                buildMultiplexOptions(
+                    it.enableMux, it.muxPadding, it.muxType, it.muxMode,
+                    it.muxMaxConnections, it.muxMinStreams, it.muxConcurrency,
+                    it.muxBrutal, it.muxBrutalUpMbps, it.muxBrutalDownMbps,
+                )
             }
 
             else -> null

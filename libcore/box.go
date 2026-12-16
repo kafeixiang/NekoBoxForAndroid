@@ -36,20 +36,17 @@ func VersionBox() string {
 	var tags string
 	debugInfo, loaded := debug.ReadBuildInfo()
 	if loaded {
-		if boxVersion == "" || boxVersion == "unknown" {
-			for _, setting := range debugInfo.Settings {
-				if setting.Key == "vcs.revision" && setting.Value != "" {
+		needRevision := boxVersion == "" || boxVersion == "unknown"
+		for _, setting := range debugInfo.Settings {
+			switch setting.Key {
+			case "vcs.revision":
+				if needRevision && setting.Value != "" {
 					rev := setting.Value
 					if len(rev) > 8 {
 						rev = rev[:8]
 					}
 					boxVersion = rev
-					break
 				}
-			}
-		}
-		for _, setting := range debugInfo.Settings {
-			switch setting.Key {
 			case "-tags":
 				tags = setting.Value
 			}
@@ -122,8 +119,7 @@ func newSingBoxInstance(config string, localTransport LocalDNSTransport, forTest
 		return nil, fmt.Errorf("decode config: %v", err)
 	}
 
-	// Avoid opening cache.db (bbolt exclusive flock) for temporary urlTest instances,
-	// which would contend with concurrent tests or the running :bg VPN service.
+	// Skip platform log writer for temporary urlTest instances to avoid interleaving noise into neko.log.
 	var platformLogWriter = boxPlatformLogWriter
 	if forTest {
 		platformLogWriter = nil
@@ -281,9 +277,14 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 	return speedtest.UrlTest(boxapi.CreateProxyHttpClient(mainInstance.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_FisrtHandshake)
 }
 
-var protectCloser io.Closer
+var (
+	protectMu     sync.Mutex
+	protectCloser io.Closer
+)
 
 func goServeProtect(start bool) {
+	protectMu.Lock()
+	defer protectMu.Unlock()
 	if protectCloser != nil {
 		_ = protectCloser.Close()
 		protectCloser = nil

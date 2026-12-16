@@ -109,10 +109,8 @@ func (h *Outbound) dialUnderlay(ctx context.Context) (net.Conn, error) {
 	var err error
 	if h.transport != nil {
 		conn, err = h.transport.DialContext(ctx)
-	} else if h.tlsDialer != nil {
-		conn, err = h.tlsDialer.DialTLSContext(ctx, h.serverAddr)
 	} else {
-		conn, err = h.dialer.DialContext(ctx, N.NetworkTCP, h.serverAddr)
+		conn, err = h.tlsDialer.DialTLSContext(ctx, h.serverAddr)
 	}
 	if err != nil {
 		return nil, err
@@ -214,6 +212,7 @@ func (h *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 		scope.Add(h.transport.Close)
 	}
 	if h.muxPool != nil {
+		h.muxPool.Start()
 		scope.Add(h.muxPool.Close)
 	}
 	return nil

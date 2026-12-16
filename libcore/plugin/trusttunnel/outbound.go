@@ -42,7 +42,6 @@ var (
 
 type Outbound struct {
 	outbound.Adapter
-	ctx       context.Context
 	logger    log.ContextLogger
 	dnsRouter adapter.DNSRouter
 	client    *trusttunnel.Client
@@ -83,6 +82,9 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 			if lookupErr != nil {
 				return netip.Addr{}, lookupErr
 			}
+			if len(addresses) == 0 {
+				return netip.Addr{}, E.New("empty dns response for ", fqdn)
+			}
 			return addresses[0], nil
 		},
 	})
@@ -96,7 +98,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 	}
 	return &Outbound{
 		Adapter:   outbound.NewAdapterWithDialerOptions(pluginoption.TypeTrustTunnel, tag, networks, options.DialerOptions),
-		ctx:       ctx,
 		logger:    logger,
 		dnsRouter: dnsRouter,
 		client:    client,
@@ -117,6 +118,9 @@ func (h *Outbound) DialContext(ctx context.Context, network string, destination 
 			addresses, err := h.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
 			if err != nil {
 				return nil, err
+			}
+			if len(addresses) == 0 {
+				return nil, E.New("empty dns response for ", destination.Fqdn)
 			}
 			destination = M.Socksaddr{
 				Addr: addresses[0],

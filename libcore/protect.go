@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -44,6 +45,7 @@ func serveProtect(path string, protectCtl func(fd int) error) (io.Closer, error)
 
 func handleProtectConn(c *net.UnixConn, protectCtl func(fd int) error) {
 	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
 
 	fds, err := recvProtectFds(c)
 	for _, fd := range fds {

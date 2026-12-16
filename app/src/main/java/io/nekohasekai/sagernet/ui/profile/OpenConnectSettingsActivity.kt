@@ -79,7 +79,11 @@ class OpenConnectSettingsActivity : ProfileSettingsActivity<OpenConnectBean>() {
         }
 
         val authCategory = findPreference<PreferenceCategory>("category_openconnect_auth")
-        val currentBean = (proxyEntity?.requireBean() as? OpenConnectBean)
+        val currentBean = if (DataStore.editingId != 0L) {
+            proxyEntity?.requireBean() as? OpenConnectBean
+        } else {
+            null
+        }
         if (currentBean?.formEntries?.isNotEmpty() == true) {
             authCategory?.isVisible = true
             findPreference<Preference>("clearFormEntries")?.setOnPreferenceClickListener {

@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.fmt.ikev2
 
+import io.nekohasekai.sagernet.fmt.anyToStringList
+
 import io.nekohasekai.sagernet.ktx.blankAsNull
 import moe.matsuri.nb4a.SingBoxOptions
 
@@ -54,12 +56,6 @@ fun buildSingBoxEndpointIKEv2Bean(bean: IKEv2Bean): SingBoxOptions.Endpoint_IKEv
     }
 }
 
-private fun ikev2AnyToStringList(value: Any?): List<String> = when (value) {
-    is List<*> -> value.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
-    is String -> if (value.isNotBlank()) listOf(value) else emptyList()
-    else -> emptyList()
-}
-
 fun parseIKEv2Endpoint(map: Map<String, Any?>): IKEv2Bean = IKEv2Bean().apply {
     name = map["tag"]?.toString().orEmpty()
     serverAddress = map["server"]?.toString().orEmpty()
@@ -76,17 +72,17 @@ fun parseIKEv2Endpoint(map: Map<String, Any?>): IKEv2Bean = IKEv2Bean().apply {
     preSharedKey = map["pre_shared_key"]?.toString().orEmpty()
     username = map["username"]?.toString().orEmpty()
     password = map["password"]?.toString().orEmpty()
-    certificate = ikev2AnyToStringList(map["certificate"]).joinToString("\n")
-    clientCertificate = ikev2AnyToStringList(map["client_certificate"]).joinToString("\n")
-    clientKey = ikev2AnyToStringList(map["client_key"]).joinToString("\n")
+    certificate = anyToStringList(map["certificate"]).joinToString("\n")
+    clientCertificate = anyToStringList(map["client_certificate"]).joinToString("\n")
+    clientKey = anyToStringList(map["client_key"]).joinToString("\n")
 
     val eapTls = map["eap_tls"] as? Map<*, *>
     if (eapTls != null) {
         eapTlsIdentity = eapTls["identity"]?.toString().orEmpty()
         eapTlsServerName = eapTls["server_name"]?.toString().orEmpty()
-        eapTlsCertificate = ikev2AnyToStringList(eapTls["certificate"]).joinToString("\n")
-        eapTlsClientCertificate = ikev2AnyToStringList(eapTls["client_certificate"]).joinToString("\n")
-        eapTlsClientKey = ikev2AnyToStringList(eapTls["client_key"]).joinToString("\n")
+        eapTlsCertificate = anyToStringList(eapTls["certificate"]).joinToString("\n")
+        eapTlsClientCertificate = anyToStringList(eapTls["client_certificate"]).joinToString("\n")
+        eapTlsClientKey = anyToStringList(eapTls["client_key"]).joinToString("\n")
     }
 
     authType = when {

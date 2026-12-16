@@ -229,6 +229,11 @@ object VpnAuthDialogs {
                 }
             }
         }
+        dialog.setOnDismissListener {
+            webView.stopLoading()
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.destroy()
+        }
         webView.loadUrl(browser.url)
         dialog.show()
     }
