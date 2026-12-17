@@ -232,12 +232,19 @@ class ProtocolValidityTest {
         assertEquals("hysteria2", outbound.type)
         assertEquals("1.2.3.4", outbound.server)
         assertEquals(443, outbound.server_port)
-        assertEquals("10s", outbound.hop_interval)
-        assertEquals("30s", outbound.hop_interval_max)
+        // Single-port Hysteria2 omits hop_interval/hop_interval_max; verify multi-port emits them.
+        assertNull(outbound.hop_interval)
+        assertNull(outbound.hop_interval_max)
         assertEquals("standard", outbound.bbr_profile)
         assertNotNull(outbound.obfs)
         assertEquals("salamander", outbound.obfs.type)
         assertEquals("obfspass", outbound.obfs.password)
+
+        val hopBean = parseHysteria2("hy2://testpass@1.2.3.4:443?mport=443,10000-20000&hop_interval=10&hop_interval_max=30#test-hy2-hop")
+        val hopOutbound = buildSingBoxOutboundHysteriaBean(hopBean) as SingBoxOptions.Outbound_Hysteria2Options
+        assertEquals(listOf("443:443", "10000:20000"), hopOutbound.server_ports)
+        assertEquals("10s", hopOutbound.hop_interval)
+        assertEquals("30s", hopOutbound.hop_interval_max)
     }
 
     @Test
@@ -318,9 +325,15 @@ class ProtocolValidityTest {
         assertEquals("1.2.3.4", outbound.server)
         assertEquals(8443, outbound.server_port)
         assertEquals("bbr", outbound.congestion_control)
-        assertEquals("quic", outbound.udp_relay_mode)
+        // sing-box rejects udp_over_stream + udp_relay_mode together; udp_over_stream takes precedence.
+        assertNull(outbound.udp_relay_mode)
         assertEquals(true, outbound.udp_over_stream)
         assertEquals("15s", outbound._hack_config_map["heartbeat"])
+
+        bean.udpOverStream = false
+        val relayOutbound = buildSingBoxOutboundTuicBean(bean)
+        assertEquals("quic", relayOutbound.udp_relay_mode)
+        assertNull(relayOutbound.udp_over_stream)
     }
 
     @Test
@@ -515,7 +528,7 @@ class ProtocolValidityTest {
         assertEquals("hysteria", hy1Outbound.type)
         assertEquals("1.2.3.4", hy1Outbound.server)
         assertEquals(443, hy1Outbound.server_port)
-        assertEquals(listOf("443", "10000:20000"), hy1Outbound.server_ports)
+        assertEquals(listOf("443:443", "10000:20000"), hy1Outbound.server_ports)
         assertEquals("15s", hy1Outbound.hop_interval)
         assertEquals("myauth", hy1Outbound.auth_str)
         assertEquals(50, hy1Outbound.up_mbps)
@@ -568,7 +581,7 @@ class ProtocolValidityTest {
         assertEquals("hysteria", clashOutbound.type)
         assertEquals("5.6.7.8", clashOutbound.server)
         assertEquals(8443, clashOutbound.server_port)
-        assertEquals(listOf("8443", "20000:30000"), clashOutbound.server_ports)
+        assertEquals(listOf("8443:8443", "20000:30000"), clashOutbound.server_ports)
         assertEquals("25s", clashOutbound.hop_interval)
         assertEquals("clash-secret", clashOutbound.auth_str)
         assertEquals(60, clashOutbound.up_mbps)
@@ -1671,7 +1684,8 @@ class ProtocolValidityTest {
         assertEquals(1420, builtEndpoint.mtu)
         assertEquals(true, builtEndpoint.redirect_gateway)
         assertNotNull(builtEndpoint.tls)
-        assertEquals("server", builtEndpoint.tls.remote_certificate_eku)
+        assertEquals("server", builtEndpoint.tls.remote_certificate_tls)
+        assertNull(builtEndpoint.tls.remote_certificate_eku)
         assertEquals(1, builtEndpoint.tls.certificate.size)
         assertEquals(1, builtEndpoint.tls.client_certificate.size)
         assertEquals(1, builtEndpoint.tls.client_key.size)
