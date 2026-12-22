@@ -189,6 +189,10 @@ class SagerNet : Application(),
                             "service-tailscale",
                             application.getText(R.string.tailscale_notif_channel),
                             NotificationManager.IMPORTANCE_DEFAULT
+                        ), NotificationChannel(
+                            "service-vpn-auth",
+                            application.getText(R.string.vpn_auth_notif_channel),
+                            NotificationManager.IMPORTANCE_DEFAULT
                         )
                     )
                 )

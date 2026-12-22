@@ -216,7 +216,7 @@ func TestTailcatLiveE2E(t *testing.T) {
 			},
 		}},
 		Outbounds: []option.Outbound{{Type: C.TypeDirect, Tag: "direct", Options: &option.DirectOutboundOptions{}}},
-		Route:     &option.RouteOptions{Final: "direct"},
+		Route:     &option.RouteOptions{Final: option.OutboundReference{Tag: "direct"}},
 	}
 
 	serverBox, err := box.New(box.Options{
@@ -266,7 +266,7 @@ func TestTailcatLiveE2E(t *testing.T) {
 				TailcatDERPOptions: option.TailcatDERPOptions{DERPServers: derpServers},
 			},
 		}},
-		Route: &option.RouteOptions{Final: "tailcat-out"},
+		Route: &option.RouteOptions{Final: option.OutboundReference{Tag: "tailcat-out"}},
 	}
 
 	clientBox, err := box.New(box.Options{

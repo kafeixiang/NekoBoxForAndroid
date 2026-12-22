@@ -80,6 +80,15 @@ fun buildSingBoxOutboundTrustTunnelBean(bean: TrustTunnelBean): Outbound_TrustTu
                     fingerprint = bean.utlsFingerprint
                 }
             }
+            if (bean.quic != true) {
+                val fragMethod = bean.tlsFragment?.trim()?.takeIf { it.isNotEmpty() }
+                if (fragMethod != null) {
+                    fragment = fragMethod
+                    if (fragMethod == "segment") {
+                        fragment_fallback_delay = bean.tlsFragmentFallbackDelay?.trim()?.takeIf { it.isNotEmpty() }
+                    }
+                }
+            }
         }
     }
 }

@@ -37,6 +37,8 @@ public class AnyTLSBean extends AbstractBean {
     public String echConfig;
     public String realityPubKey;
     public String realityShortId;
+    public String tlsFragment;
+    public String tlsFragmentFallbackDelay;
 
     @Override
     public void initializeDefaultValues() {
@@ -50,11 +52,15 @@ public class AnyTLSBean extends AbstractBean {
         if (echConfig == null) echConfig = "";
         if (realityPubKey == null) realityPubKey = "";
         if (realityShortId == null) realityShortId = "";
+        if (tlsFragment == null) tlsFragment = "";
+        if (tlsFragmentFallbackDelay == null || tlsFragmentFallbackDelay.isEmpty()) {
+            tlsFragmentFallbackDelay = "500ms";
+        }
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(1);
+        output.writeInt(2);
         super.serialize(output);
         output.writeString(password);
         output.writeString(sni);
@@ -65,6 +71,9 @@ public class AnyTLSBean extends AbstractBean {
         output.writeString(echConfig);
         output.writeString(realityPubKey);
         output.writeString(realityShortId);
+        // v2
+        output.writeString(tlsFragment == null ? "" : tlsFragment);
+        output.writeString(tlsFragmentFallbackDelay == null ? "" : tlsFragmentFallbackDelay);
     }
 
     @Override
@@ -84,6 +93,13 @@ public class AnyTLSBean extends AbstractBean {
         } else {
             realityPubKey = "";
             realityShortId = "";
+        }
+        if (version >= 2) {
+            tlsFragment = input.readString();
+            tlsFragmentFallbackDelay = input.readString();
+        } else {
+            tlsFragment = "";
+            tlsFragmentFallbackDelay = "500ms";
         }
     }
 

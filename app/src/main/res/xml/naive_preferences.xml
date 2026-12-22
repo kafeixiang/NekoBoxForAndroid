@@ -58,6 +58,12 @@
             app:key="serverInsecureConcurrency"
             app:title="@string/naive_insecure_concurrency"
             app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogMessage="@string/connection_rotation_interval_hint"
+            app:icon="@drawable/ic_baseline_timelapse_24"
+            app:key="connectionRotationInterval"
+            app:title="@string/connection_rotation_interval"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory

@@ -97,6 +97,12 @@ data class RuleEntity(
     var resolveRewriteTTL: Int = -1,
     @ColumnInfo(defaultValue = "")
     var resolveClientSubnet: String = "",
+    @ColumnInfo(defaultValue = "")
+    var tlsFragmentMethod: String = "",
+    @ColumnInfo(defaultValue = "0")
+    var resolveRouteOnly: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    var gatewayMacAddress: String = "",
 ) : Parcelable {
 
     companion object {
@@ -115,11 +121,20 @@ data class RuleEntity(
         return action.ifBlank { ACTION_ROUTE }
     }
 
+    fun effectiveTlsFragment(): String {
+        val method = tlsFragmentMethod.trim()
+        if (method.isNotEmpty()) return method
+        return when {
+            tlsFragment -> "segment"
+            tlsRecordFragment -> "record"
+            else -> ""
+        }
+    }
+
     fun hasRouteOptions(): Boolean {
         return overrideAddress.isNotBlank() ||
             overridePort > 0 ||
-            tlsFragment ||
-            tlsRecordFragment
+            effectiveTlsFragment().isNotEmpty()
     }
 
     fun displayName(): String {
@@ -139,6 +154,7 @@ data class RuleEntity(
         if (networkType.isNotBlank()) summary += "net type: $networkType\n"
         if (wifiSsid.isNotBlank()) summary += "ssid: $wifiSsid\n"
         if (wifiBssid.isNotBlank()) summary += "bssid: $wifiBssid\n"
+        if (gatewayMacAddress.isNotBlank()) summary += "gateway mac: $gatewayMacAddress\n"
         if (protocol.isNotBlank()) summary += "protocol: $protocol\n"
         if (client.isNotBlank()) summary += "client: $client\n"
         if (networkIsExpensive) summary += "[expensive net]\n"
@@ -161,14 +177,17 @@ data class RuleEntity(
             ACTION_ROUTE_OPTIONS -> {
                 if (overrideAddress.isNotBlank()) summary += "override: $overrideAddress\n"
                 if (overridePort > 0) summary += "override port: $overridePort\n"
-                if (tlsFragment) {
-                    summary += if (tlsFragmentFallbackDelay.isNotBlank()) {
-                        "TLS fragment ($tlsFragmentFallbackDelay)\n"
-                    } else {
-                        "TLS fragment\n"
+                when (val frag = effectiveTlsFragment()) {
+                    "segment" -> {
+                        summary += if (tlsFragmentFallbackDelay.isNotBlank()) {
+                            "TLS fragment: segment ($tlsFragmentFallbackDelay)\n"
+                        } else {
+                            "TLS fragment: segment\n"
+                        }
                     }
-                } else if (tlsRecordFragment) {
-                    summary += "TLS record fragment\n"
+                    "disorder" -> summary += "TLS fragment: disorder\n"
+                    "record" -> summary += "TLS fragment: record\n"
+                    else -> if (frag.isNotEmpty()) summary += "TLS fragment: $frag\n"
                 }
             }
 
@@ -178,6 +197,7 @@ data class RuleEntity(
             }
 
             ACTION_RESOLVE -> {
+                if (resolveRouteOnly) summary += "route only\n"
                 if (resolveStrategy.isNotBlank()) summary += "strategy: $resolveStrategy\n"
                 if (resolveDisableCache) summary += "disable cache\n"
                 if (resolveRewriteTTL >= 0) summary += "rewrite TTL: $resolveRewriteTTL\n"

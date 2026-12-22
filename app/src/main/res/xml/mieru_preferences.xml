@@ -47,7 +47,7 @@
             app:title="@string/mtu"
             app:useSimpleSummaryProvider="true" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
-            app:defaultValue="MULTIPLEXING_LOW"
+            app:defaultValue="MULTIPLEXING_DEFAULT"
             app:entries="@array/mieru_multiplexing_entry"
             app:entryValues="@array/mieru_multiplexing_value"
             app:icon="@drawable/ic_baseline_compare_arrows_24"

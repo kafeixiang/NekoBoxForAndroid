@@ -28,6 +28,7 @@ import io.nekohasekai.sagernet.fmt.snell.toUri
 import io.nekohasekai.sagernet.fmt.direct.DirectBean
 import io.nekohasekai.sagernet.fmt.direct.toUri
 import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean
+import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.toUri
 import io.nekohasekai.sagernet.fmt.openconnect.toUri
@@ -114,6 +115,7 @@ data class ProxyEntity(
     var openvpnBean: OpenVPNBean? = null,
     var openconnectBean: OpenConnectBean? = null,
     var ikev2Bean: IKEv2Bean? = null,
+    var sstpBean: SSTPBean? = null,
     var tailscaleBean: TailscaleBean? = null,
     var tailcatBean: TailcatBean? = null,
     var torBean: TorBean? = null,
@@ -150,6 +152,7 @@ data class ProxyEntity(
         const val TYPE_SHADOWQUIC = 33
         const val TYPE_PROXY_SET = 34
         const val TYPE_IKEV2 = 35
+        const val TYPE_SSTP = 36
 
         const val TYPE_CONFIG = 998
         const val TYPE_NEKO = 999
@@ -246,6 +249,7 @@ data class ProxyEntity(
             TYPE_OPENVPN -> openvpnBean = KryoConverters.openvpnDeserialize(byteArray)
             TYPE_OPENCONNECT -> openconnectBean = KryoConverters.openconnectDeserialize(byteArray)
             TYPE_IKEV2 -> ikev2Bean = KryoConverters.ikev2Deserialize(byteArray)
+            TYPE_SSTP -> sstpBean = KryoConverters.sstpDeserialize(byteArray)
             TYPE_TAILSCALE -> tailscaleBean = KryoConverters.tailscaleDeserialize(byteArray)
             TYPE_TOR -> torBean = KryoConverters.torDeserialize(byteArray)
             TYPE_TRUST_TUNNEL -> trustTunnelBean = KryoConverters.trustTunnelDeserialize(byteArray)
@@ -282,6 +286,7 @@ data class ProxyEntity(
         TYPE_OPENVPN -> "OpenVPN"
         TYPE_OPENCONNECT -> "OpenConnect"
         TYPE_IKEV2 -> "IKEv2"
+        TYPE_SSTP -> "SSTP"
         TYPE_TAILSCALE -> "Tailscale"
         TYPE_TOR -> "Tor"
         TYPE_TRUST_TUNNEL -> "TrustTunnel"
@@ -350,6 +355,10 @@ data class ProxyEntity(
         TYPE_OPENVPN -> joinTypeParts(
             "OpenVPN",
             openvpnBean?.network?.takeIf { it.isNotBlank() }?.uppercase(),
+        )
+        TYPE_SSTP -> joinTypeParts(
+            "SSTP",
+            if (sstpBean?.mppe == true) "MPPE" else null,
         )
         TYPE_IKEV2 -> joinTypeParts(
             "IKEv2",
@@ -522,6 +531,7 @@ data class ProxyEntity(
             TYPE_OPENVPN -> openvpnBean
             TYPE_OPENCONNECT -> openconnectBean
             TYPE_IKEV2 -> ikev2Bean
+            TYPE_SSTP -> sstpBean
             TYPE_TAILSCALE -> tailscaleBean
             TYPE_TOR -> torBean
             TYPE_TRUST_TUNNEL -> trustTunnelBean
@@ -548,6 +558,7 @@ data class ProxyEntity(
             is DirectBean,
             is OpenVPNBean,
             is IKEv2Bean,
+            is SSTPBean,
             is ProxySetBean -> false
             else -> true
         }
@@ -747,6 +758,7 @@ data class ProxyEntity(
         openvpnBean = null
         openconnectBean = null
         ikev2Bean = null
+        sstpBean = null
         tailscaleBean = null
         tailcatBean = null
         torBean = null
@@ -895,6 +907,11 @@ data class ProxyEntity(
                 ikev2Bean = bean
             }
 
+            is SSTPBean -> {
+                type = TYPE_SSTP
+                sstpBean = bean
+            }
+
             is TailscaleBean -> {
                 type = TYPE_TAILSCALE
                 tailscaleBean = bean
@@ -943,6 +960,7 @@ data class ProxyEntity(
                 TYPE_OPENVPN -> OpenVPNSettingsActivity::class.java
                 TYPE_OPENCONNECT -> OpenConnectSettingsActivity::class.java
                 TYPE_IKEV2 -> IKEv2SettingsActivity::class.java
+                TYPE_SSTP -> SSTPSettingsActivity::class.java
                 TYPE_TAILSCALE -> TailscaleSettingsActivity::class.java
                 TYPE_TOR -> TorSettingsActivity::class.java
                 TYPE_TRUST_TUNNEL -> TrustTunnelSettingsActivity::class.java

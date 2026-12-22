@@ -36,6 +36,12 @@ fun MieruBean.canUseSingBox(): Boolean {
     return true
 }
 
+private fun normalizeMieruMultiplexing(value: String?): String? {
+    val trimmed = value?.trim().orEmpty()
+    if (trimmed.isEmpty() || trimmed == "MULTIPLEXING_DEFAULT") return null
+    return if (trimmed == "MULTIPLEXING_MEDIUM") "MULTIPLEXING_MIDDLE" else trimmed
+}
+
 fun buildSingBoxOutboundMieruBean(bean: MieruBean): SingBoxOptions.Outbound_MieruOptions {
     return SingBoxOptions.Outbound_MieruOptions().apply {
         type = "mieru"
@@ -59,8 +65,8 @@ fun buildSingBoxOutboundMieruBean(bean: MieruBean): SingBoxOptions.Outbound_Mier
         if (normalizedTransport == "UDP" && (bean.mtu ?: 0) > 0) {
             mtu = bean.mtu
         }
-        if (!bean.multiplexing.isNullOrBlank() && bean.multiplexing != "MULTIPLEXING_DEFAULT") {
-            multiplexing = bean.multiplexing
+        normalizeMieruMultiplexing(bean.multiplexing)?.let {
+            multiplexing = it
         }
         if (!bean.handshakeMode.isNullOrBlank() && bean.handshakeMode != "HANDSHAKE_DEFAULT") {
             handshake_mode = bean.handshakeMode
@@ -109,9 +115,9 @@ fun MieruBean.buildMieruConfig(port: Int): String {
         if (proto == "UDP" && (mtu ?: 0) > 0) {
             put("mtu", mtu)
         }
-        if (!multiplexing.isNullOrBlank() && multiplexing != "MULTIPLEXING_DEFAULT") {
+        normalizeMieruMultiplexing(multiplexing)?.let { level ->
             put("multiplexing", JSONObject().apply {
-                put("level", multiplexing)
+                put("level", level)
             })
         }
         if (!handshakeMode.isNullOrBlank() && handshakeMode != "HANDSHAKE_DEFAULT") {

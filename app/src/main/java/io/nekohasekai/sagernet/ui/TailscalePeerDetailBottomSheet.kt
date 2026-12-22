@@ -572,7 +572,7 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
         val cr = ctx.contentResolver
         val fileEntries = uris.mapNotNull { uri ->
             var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-            var size = 0L
+            var size = -1L
             cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -601,8 +601,12 @@ class TailscalePeerDetailBottomSheet : BottomSheetDialogFragment() {
                     if (_binding == null) return@collect
                     if (progress.fileIndex in fileEntries.indices) {
                         val meta = fileEntries[progress.fileIndex].first
-                        val pct = if (meta.size > 0L) ((progress.sentBytes * 100) / meta.size).coerceIn(0, 100) else 0
-                        binding.tvTaildropSendStatus.text = "${meta.name} (${progress.fileIndex + 1}/${fileEntries.size}) · $pct%"
+                        binding.tvTaildropSendStatus.text = if (meta.size > 0L) {
+                            val pct = ((progress.sentBytes * 100) / meta.size).coerceIn(0, 100)
+                            "${meta.name} (${progress.fileIndex + 1}/${fileEntries.size}) · $pct%"
+                        } else {
+                            "${meta.name} (${progress.fileIndex + 1}/${fileEntries.size}) · ${Formatter.formatFileSize(ctx, progress.sentBytes)}"
+                        }
                     }
                 }
                 if (_binding != null) {

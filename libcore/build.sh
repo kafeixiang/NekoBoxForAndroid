@@ -27,6 +27,9 @@ done
 
 if [ -n "$sb_dir" ]; then
   changelog_version=$(grep -E '^#+ +[0-9]+\.[0-9]+' "$sb_dir/docs/changelog.md" 2>/dev/null | head -n 1 | sed -E 's/^#+ +//; s/ .*//')
+  if [ -z "$changelog_version" ]; then
+    changelog_version=$(git -C "$sb_dir" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)
+  fi
   commit_hash=$(git -C "$sb_dir" rev-parse --short HEAD 2>/dev/null || true)
 fi
 
@@ -58,7 +61,7 @@ for target in "${TARGETS[@]}"; do
   echo ">> [$(date +'%T')] Building $target -> $out_aar..."
   free -h 2>/dev/null || true
   df -h / /mnt 2>/dev/null || true
-  gomobile bind -v -target "$target" -androidapi 24 -trimpath -ldflags="-s -w -X 'github.com/sagernet/sing-box/constant.Version=${box_version}'" -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_openvpn,with_openconnect,with_ikev2,with_tailscale,with_acme,with_naive_outbound' -o "$out_aar" . || exit 1
+  gomobile bind -v -target "$target" -androidapi 24 -trimpath -ldflags="-s -w -X 'github.com/sagernet/sing-box/constant.Version=${box_version}'" -tags='with_conntrack,with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,with_openvpn,with_openconnect,with_ikev2,with_sstp,with_tailscale,with_acme,with_naive_outbound' -o "$out_aar" . || exit 1
   rm -f "$BUILD/libcore-${arch}-sources.jar" libcore-sources.jar 2>/dev/null || true
   AARS+=("$out_aar")
 done

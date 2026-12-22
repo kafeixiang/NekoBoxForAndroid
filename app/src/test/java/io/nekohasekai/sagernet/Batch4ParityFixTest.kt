@@ -34,10 +34,11 @@ class Batch4ParityFixTest {
             """.trimIndent(),
         )
         val parsed = RawUpdater.parseJSON(json)
-        assertEquals(3, parsed.size)
+        // Tailscale endpoints are intentionally not parsed from sing-box configs (husi parity).
+        assertEquals(2, parsed.size)
         val names = parsed.map { it.name }.toSet()
         assertTrue("vless-1" in names)
-        assertTrue("ts-1" in names)
+        assertFalse("ts-1" in names)
         assertTrue("wg-1" in names)
     }
 

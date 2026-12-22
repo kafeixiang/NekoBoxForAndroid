@@ -22,6 +22,8 @@ import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.fmt.socks.buildSingBoxOutboundSocksBean
 import io.nekohasekai.sagernet.fmt.ssh.SSHBean
 import io.nekohasekai.sagernet.fmt.ssh.buildSingBoxOutboundSSHBean
+import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
+import io.nekohasekai.sagernet.fmt.sstp.buildSingBoxEndpointSSTPBean
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
 import io.nekohasekai.sagernet.fmt.juicity.JuicityBean
@@ -566,6 +568,11 @@ fun buildConfig(
                             buildSingBoxEndpointIKEv2Bean(bean)
                         }
 
+                        is SSTPBean -> {
+                            vpnWithPushDNS[tagOut] = "sstp"
+                            buildSingBoxEndpointSSTPBean(bean)
+                        }
+
                         is TailscaleBean -> {
                             vpnWithPushDNS[tagOut] = "tailscale"
                             val extraRoutes = if (bean.advertiseFakeDNSRoutes == true && useFakeDns) {
@@ -838,6 +845,9 @@ fun buildConfig(
                 if (rule.wifiBssid.isNotBlank()) {
                     wifi_bssid = rule.wifiBssid.listByLineOrComma()
                 }
+                if (rule.gatewayMacAddress.isNotBlank()) {
+                    gateway_mac_address = rule.gatewayMacAddress.listByLineOrComma()
+                }
                 if (rule.client.isNotBlank()) {
                     client = rule.client.listByLineOrComma()
                 }
@@ -884,6 +894,7 @@ fun buildConfig(
                         if (rule.clashMode.isNotBlank()) clash_mode = rule.clashMode
                         if (rule.wifiSsid.isNotBlank()) wifi_ssid = rule.wifiSsid.listByLineOrComma()
                         if (rule.wifiBssid.isNotBlank()) wifi_bssid = rule.wifiBssid.listByLineOrComma()
+                        if (rule.gatewayMacAddress.isNotBlank()) gateway_mac_address = rule.gatewayMacAddress.listByLineOrComma()
                         if (rule.networkType.isNotBlank()) network_type = listOf(rule.networkType)
                         if (rule.networkIsExpensive) network_is_expensive = true
                         if (rule.networkIsConstrained) network_is_constrained = true
@@ -918,10 +929,17 @@ fun buildConfig(
                             }
 
                             0L -> {
-                                if (useFakeDns) userDNSRuleList += makeDnsRuleObj().apply {
-                                    server = "dns-fake"
-                                    inbound = listOf("tun-in")
-                                    query_type = listOf("A", "AAAA")
+                                if (useFakeDns) {
+                                    userDNSRuleList += makeDnsRuleObj().apply {
+                                        query_type = listOf("HTTPS", "SVCB")
+                                        action = "predefined"
+                                        rcode = "NOERROR"
+                                    }
+                                    userDNSRuleList += makeDnsRuleObj().apply {
+                                        server = "dns-fake"
+                                        inbound = listOf("tun-in")
+                                        query_type = listOf("A", "AAAA")
+                                    }
                                 }
                                 userDNSRuleList += makeDnsRuleObj().apply {
                                     server = "dns-remote"
@@ -1091,7 +1109,7 @@ fun buildConfig(
             if (needSniff) {
                 route.rules.add(0, Rule_DefaultOptions().apply {
                     action = "sniff"
-                    sniffer = listOf("tls", "http", "quic", "dns", "stun", "bittorrent", "dtls", "ssh", "rdp", "ntp")
+                    sniffer = listOf("tls", "http", "quic", "dns", "stun", "wireguard", "tailscale-disco", "bittorrent", "dtls", "ssh", "rdp", "ntp")
                 })
             }
             if (DataStore.bypassLanInCore) {
@@ -1115,6 +1133,11 @@ fun buildConfig(
                     inet6_range = "fc00::/18"
                 })
                 dns.rules.add(DNSRule_DefaultOptions().apply {
+                    query_type = listOf("HTTPS", "SVCB")
+                    action = "predefined"
+                    rcode = "NOERROR"
+                })
+                dns.rules.add(DNSRule_DefaultOptions().apply {
                     inbound = listOf("tun-in")
                     query_type = listOf("A", "AAAA")
                     server = "dns-fake"
@@ -1130,7 +1153,7 @@ fun buildConfig(
             }
         }
 
-        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "ikev2-client", "tailscale")
+        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "ikev2-client", "sstp-client", "tailscale")
         val (epList, obList) = outbounds.partition {
             it is SingBoxOptions.Endpoint ||
             endpointTypes.contains((it as? Outbound)?.type) ||
@@ -1276,11 +1299,12 @@ internal fun applyRouteRuleAction(
             ruleObj.action = RuleEntity.ACTION_ROUTE_OPTIONS
             ruleObj.override_address = rule.overrideAddress.trim().takeIf { it.isNotBlank() }
             ruleObj.override_port = rule.overridePort.takeIf { it in 1..65535 }
-            if (rule.tlsFragment) {
-                ruleObj.tls_fragment = true
-                ruleObj.tls_fragment_fallback_delay = rule.tlsFragmentFallbackDelay.trim().takeIf { it.isNotBlank() }
-            } else if (rule.tlsRecordFragment) {
-                ruleObj.tls_record_fragment = true
+            val fragMethod = rule.effectiveTlsFragment()
+            if (fragMethod.isNotEmpty()) {
+                ruleObj.tls_fragment = fragMethod
+                if (fragMethod == "segment") {
+                    ruleObj.tls_fragment_fallback_delay = rule.tlsFragmentFallbackDelay.trim().takeIf { it.isNotBlank() }
+                }
             }
             RouteActionApplyResult.APPLIED
         }
@@ -1296,6 +1320,9 @@ internal fun applyRouteRuleAction(
         RuleEntity.ACTION_RESOLVE -> {
             ruleObj.outbound = null
             ruleObj.action = RuleEntity.ACTION_RESOLVE
+            if (rule.resolveRouteOnly) {
+                ruleObj.route_only = true
+            }
             ruleObj.strategy = rule.resolveStrategy.trim().takeIf { it.isNotBlank() }
             if (rule.resolveDisableCache) {
                 ruleObj.disable_cache = true

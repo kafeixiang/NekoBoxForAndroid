@@ -26,6 +26,7 @@ object TypeMap : HashMap<String, Int>() {
         this["openvpn"] = ProxyEntity.TYPE_OPENVPN
         this["openconnect"] = ProxyEntity.TYPE_OPENCONNECT
         this["ikev2"] = ProxyEntity.TYPE_IKEV2
+        this["sstp"] = ProxyEntity.TYPE_SSTP
         this["tailscale"] = ProxyEntity.TYPE_TAILSCALE
         this["tailcat"] = ProxyEntity.TYPE_TAILCAT
         this["tor"] = ProxyEntity.TYPE_TOR

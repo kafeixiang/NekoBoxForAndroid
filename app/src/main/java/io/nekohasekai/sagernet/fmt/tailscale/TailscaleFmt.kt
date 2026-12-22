@@ -151,33 +151,3 @@ fun parseTailscale(url: String): TailscaleBean {
         (link.queryParameter("state_directory") ?: link.queryParameter("state_dir"))?.let { stateDirectory = it }
     }
 }
-
-fun parseTailscaleEndpoint(map: Map<String, Any?>): TailscaleBean = TailscaleBean().apply {
-    initializeDefaultValues()
-    for ((key, value) in map) {
-        if (value == null) continue
-        when (key.replace("_", "-").lowercase()) {
-            "tag", "name" -> name = value.toString()
-            "state-directory", "state-dir" -> stateDirectory = value.toString()
-            "auth-key", "authkey" -> authKey = value.toString()
-            "control-url", "controlurl" -> controlURL = value.toString()
-            "ephemeral" -> ephemeral = value.toString() == "true" || value.toString() == "1"
-            "hostname" -> hostname = value.toString()
-            "accept-routes", "acceptroutes" -> acceptRoutes = value.toString() == "true" || value.toString() == "1"
-            "exit-node", "exitnode" -> exitNode = value.toString()
-            "exit-node-allow-lan-access" -> exitNodeAllowLANAccess = value.toString() == "true" || value.toString() == "1"
-            "advertise-routes", "advertiseroutes" -> advertiseRoutes = when (value) {
-                is List<*> -> value.mapNotNull { it?.toString() }.joinToString("\n")
-                else -> value.toString()
-            }
-            "advertise-exit-node", "advertiseexitnode" -> advertiseExitNode = value.toString() == "true" || value.toString() == "1"
-            "advertise-tags", "advertisetags" -> advertiseTags = when (value) {
-                is List<*> -> value.mapNotNull { it?.toString() }.joinToString("\n")
-                else -> value.toString()
-            }
-            "listen-port", "listenport", "port" -> listenPort = value.toString().toIntOrNull() ?: 0
-            "ssh-server", "sshserver" -> sshServer = value.toString() == "true" || value.toString() == "1"
-            "advertise-fake-dns-routes" -> advertiseFakeDNSRoutes = value.toString() == "true" || value.toString() == "1"
-        }
-    }
-}

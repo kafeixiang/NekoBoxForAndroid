@@ -26,6 +26,7 @@ class NaiveSettingsActivity : ProfileSettingsActivity<NaiveBean>() {
         DataStore.serverInsecureConcurrency = insecureConcurrency
         DataStore.profileCacheStore.putBoolean("sUoT", sUoT)
         DataStore.profileCacheStore.putString("quicCongestionControl", quicCongestionControl)
+        DataStore.profileCacheStore.putString("connectionRotationInterval", connectionRotationInterval ?: "")
     }
 
     override fun NaiveBean.serialize() {
@@ -41,6 +42,7 @@ class NaiveSettingsActivity : ProfileSettingsActivity<NaiveBean>() {
         insecureConcurrency = DataStore.serverInsecureConcurrency
         sUoT = DataStore.profileCacheStore.getBoolean("sUoT")
         quicCongestionControl = DataStore.profileCacheStore.getString("quicCongestionControl") ?: ""
+        connectionRotationInterval = DataStore.profileCacheStore.getString("connectionRotationInterval") ?: ""
     }
 
     override fun PreferenceFragmentCompat.createPreferences(

@@ -71,6 +71,9 @@ fun parseMASQUE(url: String): MASQUEBean {
         link.queryParameter("mtu")?.toIntOrNull()?.let {
             if (it > 0) mtu = it
         }
+        (link.queryParameter("connection_rotation_interval") ?: link.queryParameter("connectionRotationInterval"))?.let {
+            connectionRotationInterval = it
+        }
         initializeDefaultValues()
     }
 }
@@ -112,6 +115,9 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
 
         version = bean.httpVersion ?: 3
         if (bean.disableVersionFallback == true) disable_version_fallback = true
+        if ((bean.httpVersion ?: 3) != 1) {
+            connection_rotation_interval = bean.connectionRotationInterval.blankAsNull()
+        }
         address = bean.localAddress.blankAsNull()?.listByLineOrComma()?.filter { it.isNotBlank() }?.toMutableList()
         mtu = bean.mtu ?: MASQUEBean.DEFAULT_MTU
         if (bean.enableTLS != false) {
@@ -127,6 +133,13 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
                     utls = SingBoxOptions.OutboundUTLSOptions().apply {
                         enabled = true
                         fingerprint = it
+                    }
+                }
+                val fragMethod = bean.tlsFragment.blankAsNull()
+                if (fragMethod != null) {
+                    fragment = fragMethod
+                    if (fragMethod == "segment") {
+                        fragment_fallback_delay = bean.tlsFragmentFallbackDelay.blankAsNull()
                     }
                 }
             }
@@ -150,6 +163,7 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
         if (it in 1..3) httpVersion = it
     }
     disableVersionFallback = map["disable_version_fallback"]?.toString().toBoolean()
+    connectionRotationInterval = map["connection_rotation_interval"]?.toString().orEmpty()
     if (map["http2_connect_mode"]?.toString() == MASQUE_HTTP2_CONNECT_MODE_PLAIN) {
         warp = true
     }
@@ -184,6 +198,15 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
                 if (utlsMap["enabled"]?.toString().toBoolean()) {
                     utlsFingerprint = utlsMap["fingerprint"]?.toString().orEmpty()
                 }
+            }
+            val rawFrag = tlsMap["fragment"]
+            tlsFragment = when (rawFrag) {
+                is Boolean -> if (rawFrag) "segment" else ""
+                is String -> rawFrag
+                else -> if (tlsMap["record_fragment"]?.toString().toBoolean()) "record" else ""
+            }
+            tlsMap["fragment_fallback_delay"]?.toString()?.takeIf { it.isNotBlank() }?.let {
+                tlsFragmentFallbackDelay = it
             }
         }
     }
@@ -258,6 +281,9 @@ fun MASQUEBean.toUri(): String {
     if (disableSNI == true) params.add("disableSNI=true")
     if (!utlsFingerprint.isNullOrBlank()) params.add("utls=${utlsFingerprint.urlSafe()}")
     if (mtu != null && mtu != MASQUEBean.DEFAULT_MTU) params.add("mtu=$mtu")
+    if (!connectionRotationInterval.isNullOrBlank()) {
+        params.add("connection_rotation_interval=${connectionRotationInterval.urlSafe()}")
+    }
     if (params.isNotEmpty()) {
         builder.append("?").append(params.joinToString("&"))
     }

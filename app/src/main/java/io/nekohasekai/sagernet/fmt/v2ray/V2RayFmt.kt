@@ -967,6 +967,13 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
         if (!bean.clientKey.isNullOrBlank()) {
             client_key = listOf(bean.clientKey)
         }
+        val fragMethod = bean.tlsFragment?.trim()?.takeIf { it.isNotEmpty() }
+        if (fragMethod != null) {
+            fragment = fragMethod
+            if (fragMethod == "segment") {
+                fragment_fallback_delay = bean.tlsFragmentFallbackDelay?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        }
     }
 }
 
@@ -979,6 +986,16 @@ fun buildSingBoxOutboundStandardV2RayBean(bean: StandardV2RayBean): Outbound {
                 server_port = bean.serverPort
                 username = bean.username
                 password = bean.password
+                val ver = bean.httpVersion ?: 0
+                if (ver in 1..3) {
+                    version = ver
+                }
+                if (bean.disableVersionFallback == true && ver != 1) {
+                    disable_version_fallback = true
+                }
+                if (ver != 1) {
+                    connection_rotation_interval = bean.connectionRotationInterval?.trim()?.takeIf { it.isNotEmpty() }
+                }
                 tls = buildSingBoxOutboundTLS(bean)
             }
         }

@@ -1435,6 +1435,8 @@ public class SingBoxOptions {
 
         public String clash_mode;
 
+        public List<String> gateway_mac_address;
+
         public Boolean invert;
 
         public String action;
@@ -1470,6 +1472,8 @@ public class SingBoxOptions {
         public List<String> wifi_bssid;
 
         public String method;
+
+        public String rcode;
 
         public Boolean no_drop;
 
@@ -2130,10 +2134,11 @@ public class SingBoxOptions {
 
         public String client_key_path;
 
-        public Boolean fragment;
+        public String fragment;
 
         public String fragment_fallback_delay;
 
+        // Deprecated in sing-box 1.15.0-beta.2+: use fragment = "record"
         public Boolean record_fragment;
 
         public String spoof;
@@ -3059,6 +3064,8 @@ public class SingBoxOptions {
 
     public static class WireGuardPeer extends SingBoxOption {
 
+        public String tag;
+
         public String address;
 
         public Integer port;
@@ -3970,6 +3977,12 @@ public class SingBoxOptions {
 
         public Map<String, String> headers;
 
+        public Integer version;
+
+        public Boolean disable_version_fallback;
+
+        public String connection_rotation_interval;
+
     }
 
     public static class Outbound_ShadowsocksOptions extends Outbound {
@@ -4288,6 +4301,22 @@ public class SingBoxOptions {
 
         public Boolean on_demand;
 
+        public String connection_rotation_interval;
+
+        public String idle_timeout;
+
+        public String keep_alive_period;
+
+        public Long stream_receive_window;
+
+        public Long connection_receive_window;
+
+        public Integer max_concurrent_streams;
+
+        public Integer initial_packet_size;
+
+        public Boolean disable_path_mtu_discovery;
+
     }
 
     public static class OpenVPNRemoteOptions extends SingBoxOption {
@@ -4384,6 +4413,11 @@ public class SingBoxOptions {
         public List<String> advertise_routes;
         public Boolean advertise_exit_node;
         public List<String> advertise_tags;
+        public Map<String, Object> derp_dialer;
+        public Integer derp_region;
+        public List<TailcatDERPServer> derp_servers;
+        public Boolean disable_control_derp_servers;
+        public Map<String, Object> wireguard_dialer;
         public Integer listen_port;
         public String taildrop_directory;
         public TailscaleSSHServerOptions ssh_server;
@@ -4453,6 +4487,59 @@ public class SingBoxOptions {
         public List<String> client_key;
         public String client_key_path;
         public IKEv2ClientEAPTLSOptions eap_tls;
+        public String udp_timeout;
+        public Boolean on_demand;
+    }
+
+    public static class SSTPClientEAPTLSOptions extends SingBoxOption {
+        public String server_name;
+        public Boolean insecure;
+        public List<String> certificate;
+        public String certificate_path;
+        public List<String> client_certificate;
+        public String client_certificate_path;
+        public List<String> client_key;
+        public String client_key_path;
+    }
+
+    public static class Endpoint_SSTPClientOptions extends Endpoint {
+        public String detour;
+        public String bind_interface;
+        public String inet4_bind_address;
+        public String inet6_bind_address;
+        public Boolean bind_address_no_port;
+        public String protect_path;
+        public Integer routing_mark;
+        public Boolean reuse_addr;
+        public String netns;
+        public String connect_timeout;
+        public Boolean tcp_fast_open;
+        public Boolean tcp_multi_path;
+        public Boolean disable_tcp_keep_alive;
+        public String tcp_keep_alive;
+        public String tcp_keep_alive_interval;
+        public Boolean udp_fragment;
+        public String network_strategy;
+        public List<String> network_type;
+        public List<String> fallback_network_type;
+        public String fallback_delay;
+        public String domain_strategy;
+        public String server;
+        public Integer server_port;
+        public Boolean system;
+        public String name;
+        public Integer mtu;
+        public Integer udp_mapping;
+        public Integer udp_filtering;
+        public Integer udp_nat_max;
+        public List<String> auth_methods;
+        public Boolean mppe;
+        public OutboundTLSOptions tls;
+        public String host;
+        public String username;
+        public String password;
+        public String identity;
+        public SSTPClientEAPTLSOptions eap_tls;
         public String udp_timeout;
         public Boolean on_demand;
     }
@@ -5292,6 +5379,8 @@ public class SingBoxOptions {
 
         public List<String> wifi_bssid;
 
+        public List<String> gateway_mac_address;
+
         public List<String> sniffer;
 
         public String override_address;
@@ -5299,6 +5388,8 @@ public class SingBoxOptions {
         public Integer override_port;
 
         public String method;
+
+        public String rcode;
 
         public Boolean no_drop;
 
@@ -5314,11 +5405,18 @@ public class SingBoxOptions {
 
         public String udp_timeout;
 
-        public Boolean tls_fragment;
+        public String tls_fragment;
 
         public String tls_fragment_fallback_delay;
 
+        // Deprecated in sing-box 1.15.0-beta.2+: use tls_fragment = "record"
         public Boolean tls_record_fragment;
+
+        public String tls_spoof;
+
+        public String tls_spoof_method;
+
+        public Boolean route_only;
 
         public String server;
 
@@ -5406,6 +5504,8 @@ public class SingBoxOptions {
 
         public String clash_mode;
 
+        public List<String> gateway_mac_address;
+
         public Boolean invert;
 
         public String action;
@@ -5441,6 +5541,8 @@ public class SingBoxOptions {
         public List<String> wifi_bssid;
 
         public String method;
+
+        public String rcode;
 
         public Boolean no_drop;
 
@@ -5710,9 +5812,12 @@ public class SingBoxOptions {
         public Integer insecure_concurrency;
         public Map<String, List<String>> extra_headers;
         public Long stream_receive_window;
+        public Long connection_receive_window;
+        public String connection_rotation_interval;
         public UDPOverTCPOptions udp_over_tcp;
         public Boolean quic;
         public String quic_congestion_control;
+        // Deprecated in sing-box 1.15.0-beta.4+: use connection_receive_window
         public Long quic_session_receive_window;
         public OutboundTLSOptions tls;
     }

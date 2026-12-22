@@ -130,6 +130,7 @@ fun buildSingBoxOutboundNaiveBean(bean: NaiveBean): SingBoxOptions.Outbound_Naiv
         bean.insecureConcurrency?.takeIf { it > 0 }?.let {
             insecure_concurrency = it
         }
+        connection_rotation_interval = bean.connectionRotationInterval.blankAsNull()
         if (bean.sUoT == true) {
             udp_over_tcp = SingBoxOptions.UDPOverTCPOptions().apply {
                 enabled = true

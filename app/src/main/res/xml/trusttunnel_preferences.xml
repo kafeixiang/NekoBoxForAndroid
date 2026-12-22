@@ -81,6 +81,20 @@
             app:icon="@drawable/ic_notification_enhanced_encryption"
             app:key="serverAllowInsecure"
             app:title="@string/allow_insecure" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/tls_fragment_method_entries"
+            app:entryValues="@array/tls_fragment_method_values"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="serverTlsFragment"
+            app:title="@string/tls_fragment"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogMessage="@string/route_tls_fragment_fallback_delay_hint"
+            app:icon="@drawable/ic_baseline_timelapse_24"
+            app:key="serverTlsFragmentFallbackDelay"
+            app:title="@string/route_tls_fragment_fallback_delay"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
 </PreferenceScreen>

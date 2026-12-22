@@ -28,6 +28,7 @@ import moe.matsuri.nb4a.proxy.shadowtls.ShadowTLSBean;
 import io.nekohasekai.sagernet.fmt.snell.SnellBean;
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean;
 import io.nekohasekai.sagernet.fmt.ssh.SSHBean;
+import io.nekohasekai.sagernet.fmt.sstp.SSTPBean;
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean;
 import io.nekohasekai.sagernet.fmt.tailscale.TailcatBean;
 import io.nekohasekai.sagernet.fmt.tor.TorBean;
@@ -245,6 +246,12 @@ public class KryoConverters {
     public static IKEv2Bean ikev2Deserialize(byte[] bytes) {
         if (JavaUtil.isEmpty(bytes)) return null;
         return deserialize(new IKEv2Bean(), bytes);
+    }
+
+    @TypeConverter
+    public static SSTPBean sstpDeserialize(byte[] bytes) {
+        if (JavaUtil.isEmpty(bytes)) return null;
+        return deserialize(new SSTPBean(), bytes);
     }
 
     @TypeConverter

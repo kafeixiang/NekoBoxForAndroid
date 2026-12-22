@@ -82,15 +82,16 @@ class RouteSettingsActivity(
         DataStore.routeClashMode = clashMode
         DataStore.routeOverrideAddress = overrideAddress
         DataStore.routeOverridePort = overridePort
-        DataStore.routeTlsFragment = tlsFragment
+        DataStore.routeTlsFragmentMethod = effectiveTlsFragment()
         DataStore.routeTlsFragmentFallbackDelay = tlsFragmentFallbackDelay
-        DataStore.routeTlsRecordFragment = tlsRecordFragment
         DataStore.routeSniffTimeout = sniffTimeout
         DataStore.routeSniffers = sniffers
         DataStore.routeResolveStrategy = resolveStrategy
         DataStore.routeResolveDisableCache = resolveDisableCache
         DataStore.routeResolveRewriteTTL = if (resolveRewriteTTL >= 0) resolveRewriteTTL.toString() else ""
         DataStore.routeResolveClientSubnet = resolveClientSubnet
+        DataStore.routeResolveRouteOnly = resolveRouteOnly
+        DataStore.routeGatewayMacAddress = gatewayMacAddress
         DataStore.routeOutboundRule = outbound
         DataStore.routeOutbound = when (outbound) {
             0L -> 0
@@ -123,15 +124,18 @@ class RouteSettingsActivity(
         clashMode = DataStore.routeClashMode
         overrideAddress = DataStore.routeOverrideAddress
         overridePort = DataStore.routeOverridePort
-        tlsFragment = DataStore.routeTlsFragment
+        tlsFragmentMethod = DataStore.routeTlsFragmentMethod
+        tlsFragment = false
+        tlsRecordFragment = false
         tlsFragmentFallbackDelay = DataStore.routeTlsFragmentFallbackDelay
-        tlsRecordFragment = DataStore.routeTlsRecordFragment
         sniffTimeout = DataStore.routeSniffTimeout
         sniffers = DataStore.routeSniffers
         resolveStrategy = DataStore.routeResolveStrategy
         resolveDisableCache = DataStore.routeResolveDisableCache
         resolveRewriteTTL = DataStore.routeResolveRewriteTTL.trim().toIntOrNull()?.takeIf { it >= 0 } ?: -1
         resolveClientSubnet = DataStore.routeResolveClientSubnet
+        resolveRouteOnly = DataStore.routeResolveRouteOnly
+        gatewayMacAddress = DataStore.routeGatewayMacAddress
         outbound = when (DataStore.routeOutbound) {
             0 -> 0L
             1 -> -1L
@@ -199,9 +203,8 @@ class RouteSettingsActivity(
 
     lateinit var overrideAddressPref: EditTextPreference
     lateinit var overridePortPref: EditTextPreference
-    lateinit var tlsFragmentPref: SwitchPreference
+    lateinit var tlsFragmentMethodPref: SimpleMenuPreference
     lateinit var tlsFragmentFallbackDelayPref: EditTextPreference
-    lateinit var tlsRecordFragmentPref: SwitchPreference
 
     lateinit var sniffersPref: MultiSelectListPreference
     lateinit var sniffTimeoutPref: EditTextPreference
@@ -210,15 +213,17 @@ class RouteSettingsActivity(
     lateinit var resolveDisableCachePref: SwitchPreference
     lateinit var resolveRewriteTTLPref: EditTextPreference
     lateinit var resolveClientSubnetPref: EditTextPreference
+    lateinit var resolveRouteOnlyPref: SwitchPreference
 
     lateinit var networkTypePref: SimpleMenuPreference
     lateinit var wifiSsidPref: EditTextPreference
     lateinit var wifiBssidPref: EditTextPreference
+    lateinit var gatewayMacAddressPref: EditTextPreference
 
     private fun updateActionVisibility(
         action: String = routeActionPref.value ?: RuleEntity.ACTION_ROUTE,
         outboundValue: String = outbound.value ?: "0",
-        tlsFragmentEnabled: Boolean = tlsFragmentPref.isChecked,
+        tlsFragmentMethod: String = tlsFragmentMethodPref.value ?: "",
     ) {
         val effectiveAction = action.ifBlank { RuleEntity.ACTION_ROUTE }
         val isRoute = effectiveAction == RuleEntity.ACTION_ROUTE
@@ -233,9 +238,8 @@ class RouteSettingsActivity(
 
         overrideAddressPref.isVisible = isRouteOptions
         overridePortPref.isVisible = isRouteOptions
-        tlsFragmentPref.isVisible = isRouteOptions
-        tlsFragmentFallbackDelayPref.isVisible = isRouteOptions && tlsFragmentEnabled
-        tlsRecordFragmentPref.isVisible = isRouteOptions
+        tlsFragmentMethodPref.isVisible = isRouteOptions
+        tlsFragmentFallbackDelayPref.isVisible = isRouteOptions && tlsFragmentMethod == "segment"
 
         sniffersPref.isVisible = isSniff
         sniffTimeoutPref.isVisible = isSniff
@@ -244,6 +248,7 @@ class RouteSettingsActivity(
         resolveDisableCachePref.isVisible = isResolve
         resolveRewriteTTLPref.isVisible = isResolve
         resolveClientSubnetPref.isVisible = isResolve
+        resolveRouteOnlyPref.isVisible = isResolve
     }
 
     private fun updateWifiVisibility(
@@ -265,9 +270,8 @@ class RouteSettingsActivity(
 
         overrideAddressPref = findPreference(Key.ROUTE_OVERRIDE_ADDRESS)!!
         overridePortPref = findPreference(Key.ROUTE_OVERRIDE_PORT)!!
-        tlsFragmentPref = findPreference(Key.ROUTE_TLS_FRAGMENT)!!
+        tlsFragmentMethodPref = findPreference(Key.ROUTE_TLS_FRAGMENT_METHOD)!!
         tlsFragmentFallbackDelayPref = findPreference(Key.ROUTE_TLS_FRAGMENT_FALLBACK_DELAY)!!
-        tlsRecordFragmentPref = findPreference(Key.ROUTE_TLS_RECORD_FRAGMENT)!!
 
         sniffersPref = findPreference(Key.ROUTE_SNIFFERS)!!
         sniffTimeoutPref = findPreference(Key.ROUTE_SNIFF_TIMEOUT)!!
@@ -276,10 +280,12 @@ class RouteSettingsActivity(
         resolveDisableCachePref = findPreference(Key.ROUTE_RESOLVE_DISABLE_CACHE)!!
         resolveRewriteTTLPref = findPreference(Key.ROUTE_RESOLVE_REWRITE_TTL)!!
         resolveClientSubnetPref = findPreference(Key.ROUTE_RESOLVE_CLIENT_SUBNET)!!
+        resolveRouteOnlyPref = findPreference(Key.ROUTE_RESOLVE_ROUTE_ONLY)!!
 
         networkTypePref = findPreference(Key.ROUTE_NETWORK_TYPE)!!
         wifiSsidPref = findPreference(Key.ROUTE_WIFI_SSID)!!
         wifiBssidPref = findPreference(Key.ROUTE_WIFI_BSSID)!!
+        gatewayMacAddressPref = findPreference(Key.ROUTE_GATEWAY_MAC_ADDRESS)!!
 
         overridePortPref.setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
         resolveRewriteTTLPref.setOnBindEditTextListener(EditTextPreferenceModifiers.Number)
@@ -317,21 +323,8 @@ class RouteSettingsActivity(
             }
         }
 
-        tlsFragmentPref.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            if (enabled && tlsRecordFragmentPref.isChecked) {
-                tlsRecordFragmentPref.isChecked = false
-            }
-            updateActionVisibility(tlsFragmentEnabled = enabled)
-            true
-        }
-
-        tlsRecordFragmentPref.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            if (enabled && tlsFragmentPref.isChecked) {
-                tlsFragmentPref.isChecked = false
-                updateActionVisibility(tlsFragmentEnabled = false)
-            }
+        tlsFragmentMethodPref.setOnPreferenceChangeListener { _, newValue ->
+            updateActionVisibility(tlsFragmentMethod = newValue?.toString().orEmpty())
             true
         }
 
@@ -439,7 +432,8 @@ class RouteSettingsActivity(
                             draftRule.network.isNotBlank() ||
                             draftRule.protocol.isNotBlank() ||
                             draftRule.packages.isNotEmpty() ||
-                            draftRule.clashMode.isNotBlank()
+                            draftRule.clashMode.isNotBlank() ||
+                            draftRule.gatewayMacAddress.isNotBlank()
                         )
                     DataStore.dirty = hasDraftCondition
                     DataStore.profileCacheStore.registerChangeListener(this@RouteSettingsActivity)

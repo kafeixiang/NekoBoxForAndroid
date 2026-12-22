@@ -971,9 +971,9 @@
 
         </FrameLayout>
 
-        <!-- 10: OpenConnect 卡片 -->
+        <!-- 10: 统一 VPN 端点卡片 (OpenConnect / OpenVPN / IKEv2 / SSTP) -->
         <FrameLayout
-            android:id="@+id/containerOpenConnect"
+            android:id="@+id/containerVpnEndpoints"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
@@ -981,7 +981,7 @@
             android:clipToPadding="false">
 
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardOpenConnect"
+                android:id="@+id/cardVpnEndpoints"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardCornerRadius="12dp"
@@ -997,23 +997,23 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/action_openconnect"
+                        android:text="@string/vpn_endpoints"
                         android:textAppearance="?attr/textAppearanceSubtitle2"
                         android:textStyle="bold" />
 
                     <LinearLayout
-                        android:id="@+id/layoutOpenConnectEndpoints"
+                        android:id="@+id/layoutVpnEndpoints"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:orientation="vertical" />
 
                     <TextView
-                        android:id="@+id/tvOpenConnectPlaceholder"
+                        android:id="@+id/tvVpnEndpointsPlaceholder"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/openconnect_not_configured"
+                        android:text="@string/vpn_endpoints_not_configured"
                         android:textAppearance="?attr/textAppearanceCaption"
                         android:textColor="?android:attr/textColorSecondary"
                         android:visibility="gone" />
@@ -1022,75 +1022,7 @@
             </com.google.android.material.card.MaterialCardView>
 
             <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/badgeHideOpenConnect"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="top|end"
-                android:background="@drawable/bg_widget_badge"
-                android:contentDescription="@string/dashboard_hide_widget"
-                android:elevation="8dp"
-                android:padding="4dp"
-                android:src="@drawable/ic_baseline_close_24"
-                android:tint="@android:color/white"
-                android:translationX="8dp"
-                android:translationY="-8dp"
-                android:visibility="gone"
-                app:tint="@android:color/white" />
-
-        </FrameLayout>
-
-        <!-- 11: OpenVPN 卡片 -->
-        <FrameLayout
-            android:id="@+id/containerOpenVPN"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardOpenVPN"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/action_openvpn"
-                        android:textAppearance="?attr/textAppearanceSubtitle2"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/layoutOpenVPNEndpoints"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="vertical" />
-
-                    <TextView
-                        android:id="@+id/tvOpenVPNPlaceholder"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/openvpn_not_configured"
-                        android:textAppearance="?attr/textAppearanceCaption"
-                        android:textColor="?android:attr/textColorSecondary"
-                        android:visibility="gone" />
-
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/badgeHideOpenVPN"
+                android:id="@+id/badgeHideVpnEndpoints"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="top|end"

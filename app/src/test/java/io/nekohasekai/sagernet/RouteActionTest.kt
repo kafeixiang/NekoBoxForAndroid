@@ -8,6 +8,7 @@ import io.nekohasekai.sagernet.fmt.TAG_BYPASS
 import io.nekohasekai.sagernet.fmt.TAG_PROXY
 import io.nekohasekai.sagernet.fmt.applyRouteRuleAction
 import moe.matsuri.nb4a.SingBoxOptions.Rule_DefaultOptions
+import moe.matsuri.nb4a.checkEmpty
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,7 +95,7 @@ class RouteActionTest {
         assertEquals("route-options", optsObj.action)
         assertEquals("1.1.1.1", optsObj.override_address)
         assertEquals(443, optsObj.override_port)
-        assertEquals(true, optsObj.tls_fragment)
+        assertEquals("segment", optsObj.tls_fragment)
         assertEquals("500ms", optsObj.tls_fragment_fallback_delay)
         assertNull(optsObj.tls_record_fragment)
         assertNull(optsObj.network_strategy)
@@ -104,12 +105,25 @@ class RouteActionTest {
         assertEquals("route-options", json.getString("action"))
         assertEquals("1.1.1.1", json.getString("override_address"))
         assertEquals(443, json.getInt("override_port"))
-        assertTrue(json.getBoolean("tls_fragment"))
+        assertEquals("segment", json.getString("tls_fragment"))
         assertEquals("500ms", json.getString("tls_fragment_fallback_delay"))
         assertFalse(json.has("tls_record_fragment"))
         assertFalse(json.has("network_strategy"))
         assertFalse(json.has("udp_connect"))
         assertEquals("action: route-options", optsRule.displayAction())
+
+        // Record fragment maps to sing-box 1.15.0-beta.2+ tls_fragment = "record"
+        val recordFragRule = RuleEntity(
+            action = RuleEntity.ACTION_ROUTE_OPTIONS,
+            tlsRecordFragment = true,
+        )
+        val recordFragObj = Rule_DefaultOptions()
+        assertEquals(RouteActionApplyResult.APPLIED, applyRouteRuleAction(recordFragRule, recordFragObj, TAG_PROXY))
+        assertEquals("record", recordFragObj.tls_fragment)
+        assertNull(recordFragObj.tls_record_fragment)
+        val recordFragJson = JSONObject(Gson().toJson(recordFragObj))
+        assertEquals("record", recordFragJson.getString("tls_fragment"))
+        assertFalse(recordFragJson.has("tls_record_fragment"))
     }
 
     @Test
@@ -160,5 +174,52 @@ class RouteActionTest {
         assertEquals("1.2.3.0/24", resolveObj.client_subnet)
         assertEquals("action: resolve", resolveRule.displayAction())
         assertTrue(resolveRule.mkSummary().contains("strategy: prefer_ipv4"))
+    }
+
+    @Test
+    fun routeAction_tlsDisorderRouteOnlyAndGatewayMacAddress() {
+        // 1. Out-of-order TLS ClientHello segmentation ("disorder")
+        val disorderRule = RuleEntity(
+            action = RuleEntity.ACTION_ROUTE_OPTIONS,
+            tlsFragmentMethod = "disorder",
+            tlsFragmentFallbackDelay = "500ms",
+        )
+        assertTrue(disorderRule.hasRouteOptions())
+        assertEquals("disorder", disorderRule.effectiveTlsFragment())
+        val disorderObj = Rule_DefaultOptions()
+        assertEquals(RouteActionApplyResult.APPLIED, applyRouteRuleAction(disorderRule, disorderObj, TAG_PROXY))
+        assertEquals("disorder", disorderObj.tls_fragment)
+        assertNull(disorderObj.tls_fragment_fallback_delay)
+        assertTrue(disorderRule.mkSummary().contains("TLS fragment: disorder"))
+
+        // 2. Explicit segment method sets fallback delay
+        val segmentRule = RuleEntity(
+            action = RuleEntity.ACTION_ROUTE_OPTIONS,
+            tlsFragmentMethod = "segment",
+            tlsFragmentFallbackDelay = "300ms",
+        )
+        val segmentObj = Rule_DefaultOptions()
+        assertEquals(RouteActionApplyResult.APPLIED, applyRouteRuleAction(segmentRule, segmentObj, TAG_PROXY))
+        assertEquals("segment", segmentObj.tls_fragment)
+        assertEquals("300ms", segmentObj.tls_fragment_fallback_delay)
+
+        // 3. Resolve route_only
+        val resolveRouteOnlyRule = RuleEntity(
+            action = RuleEntity.ACTION_RESOLVE,
+            resolveRouteOnly = true,
+        )
+        val resolveObj = Rule_DefaultOptions()
+        assertEquals(RouteActionApplyResult.APPLIED, applyRouteRuleAction(resolveRouteOnlyRule, resolveObj, TAG_PROXY))
+        assertEquals(true, resolveObj.route_only)
+        assertTrue(resolveRouteOnlyRule.mkSummary().contains("route only"))
+
+        // 4. gateway_mac_address is recognized by checkEmpty() and summary
+        val macRule = RuleEntity(gatewayMacAddress = "aa:bb:cc:dd:ee:ff\n11:22:33:44:55:66")
+        assertTrue(macRule.mkSummary().contains("gateway mac:"))
+        val macObj = Rule_DefaultOptions().apply {
+            gateway_mac_address = listOf("aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66")
+        }
+        assertFalse(macObj.checkEmpty())
+        assertEquals(RouteActionApplyResult.APPLIED, applyRouteRuleAction(macRule, macObj, TAG_PROXY))
     }
 }

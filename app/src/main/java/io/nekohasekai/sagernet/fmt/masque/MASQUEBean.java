@@ -30,6 +30,9 @@ public class MASQUEBean extends AbstractBean {
     public String localAddress;
     public Boolean warp;
     public Integer mtu;
+    public String connectionRotationInterval;
+    public String tlsFragment;
+    public String tlsFragmentFallbackDelay;
 
     @Override
     public void initializeDefaultValues() {
@@ -54,12 +57,17 @@ public class MASQUEBean extends AbstractBean {
             warp = false;
         }
         if (mtu == null) mtu = DEFAULT_MTU;
+        if (connectionRotationInterval == null) connectionRotationInterval = "";
+        if (tlsFragment == null) tlsFragment = "";
+        if (tlsFragmentFallbackDelay == null || tlsFragmentFallbackDelay.isEmpty()) {
+            tlsFragmentFallbackDelay = "500ms";
+        }
         if (serverPort == 0) serverPort = 443;
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(1);
+        output.writeInt(2);
         super.serialize(output);
         output.writeString(username);
         output.writeString(password);
@@ -78,6 +86,10 @@ public class MASQUEBean extends AbstractBean {
         // version 1: WARP mode & local address (aligned with husi)
         output.writeString(localAddress);
         output.writeBoolean(warp != null ? warp : false);
+        // version 2: connection rotation & TLS fragment
+        output.writeString(connectionRotationInterval == null ? "" : connectionRotationInterval);
+        output.writeString(tlsFragment == null ? "" : tlsFragment);
+        output.writeString(tlsFragmentFallbackDelay == null ? "" : tlsFragmentFallbackDelay);
     }
 
     @Override
@@ -101,6 +113,15 @@ public class MASQUEBean extends AbstractBean {
         if (version >= 1) {
             localAddress = input.readString();
             warp = input.readBoolean();
+        }
+        if (version >= 2) {
+            connectionRotationInterval = input.readString();
+            tlsFragment = input.readString();
+            tlsFragmentFallbackDelay = input.readString();
+        } else {
+            connectionRotationInterval = "";
+            tlsFragment = "";
+            tlsFragmentFallbackDelay = "500ms";
         }
     }
 

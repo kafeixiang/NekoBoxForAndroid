@@ -93,6 +93,7 @@ import io.nekohasekai.sagernet.ui.profile.MASQUESettingsActivity
 import io.nekohasekai.sagernet.ui.profile.OpenVPNSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.OpenConnectSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.IKEv2SettingsActivity
+import io.nekohasekai.sagernet.ui.profile.SSTPSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TailscaleSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TailcatSettingsActivity
 import io.nekohasekai.sagernet.ui.profile.TorSettingsActivity
@@ -2252,6 +2253,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             R.id.action_new_openvpn to OpenVPNSettingsActivity::class.java,
             R.id.action_new_openconnect to OpenConnectSettingsActivity::class.java,
             R.id.action_new_ikev2 to IKEv2SettingsActivity::class.java,
+            R.id.action_new_sstp to SSTPSettingsActivity::class.java,
             R.id.action_new_tailscale to TailscaleSettingsActivity::class.java,
             R.id.action_new_tailcat to TailcatSettingsActivity::class.java,
             R.id.action_new_tor to TorSettingsActivity::class.java,

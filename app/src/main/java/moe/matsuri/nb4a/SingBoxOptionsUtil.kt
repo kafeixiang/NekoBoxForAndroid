@@ -82,6 +82,8 @@ fun SingBoxOptions.DNSRule_DefaultOptions.checkEmpty(): Boolean {
     if (network_is_constrained == true) return false
     if (wifi_ssid?.isNotEmpty() == true) return false
     if (wifi_bssid?.isNotEmpty() == true) return false
+    if (gateway_mac_address?.isNotEmpty() == true) return false
+    if (query_type?.isNotEmpty() == true) return false
     if (ip_version != null && ip_version > 0) return false
     return true
 }
@@ -194,6 +196,7 @@ fun SingBoxOptions.Rule_DefaultOptions.checkEmpty(): Boolean {
     if (network_type?.isNotEmpty() == true) return false
     if (wifi_ssid?.isNotEmpty() == true) return false
     if (wifi_bssid?.isNotEmpty() == true) return false
+    if (gateway_mac_address?.isNotEmpty() == true) return false
     if (network_is_expensive == true) return false
     if (network_is_constrained == true) return false
     if (!tcp_prefix.isNullOrBlank()) return false

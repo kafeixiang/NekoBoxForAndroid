@@ -32,6 +32,8 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
         DataStore.serverCertPublicKeySha256 = certPublicKeySha256 ?: ""
         DataStore.serverUtlsFingerprint = utlsFingerprint ?: ""
         DataStore.serverAllowInsecure = allowInsecure ?: false
+        DataStore.serverTlsFragment = tlsFragment ?: ""
+        DataStore.serverTlsFragmentFallbackDelay = tlsFragmentFallbackDelay ?: "500ms"
     }
 
     override fun TrustTunnelBean.serialize() {
@@ -50,6 +52,8 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
         certPublicKeySha256 = DataStore.serverCertPublicKeySha256
         utlsFingerprint = DataStore.serverUtlsFingerprint
         allowInsecure = DataStore.serverAllowInsecure
+        tlsFragment = DataStore.serverTlsFragment
+        tlsFragmentFallbackDelay = DataStore.serverTlsFragmentFallbackDelay
     }
 
     override fun PreferenceFragmentCompat.createPreferences(
@@ -66,9 +70,22 @@ class TrustTunnelSettingsActivity : ProfileSettingsActivity<TrustTunnelBean>() {
         }
         val quicPref = findPreference<SwitchPreference>(Key.SERVER_QUIC)
         val quicCcPref = findPreference<SimpleMenuPreference>(Key.SERVER_QUIC_CONGESTION_CONTROL)
-        quicCcPref?.isVisible = DataStore.serverQuic
+        val tlsFragmentPref = findPreference<SimpleMenuPreference>(Key.SERVER_TLS_FRAGMENT)
+        val tlsFragmentDelayPref = findPreference<EditTextPreference>(Key.SERVER_TLS_FRAGMENT_FALLBACK_DELAY)
+
+        fun updateQuicAndFragment(isQuic: Boolean, method: String?) {
+            quicCcPref?.isVisible = isQuic
+            tlsFragmentPref?.isVisible = !isQuic
+            tlsFragmentDelayPref?.isVisible = !isQuic && method == "segment"
+        }
+
+        updateQuicAndFragment(DataStore.serverQuic, tlsFragmentPref?.value ?: DataStore.serverTlsFragment)
         quicPref?.setOnPreferenceChangeListener { _, newValue ->
-            quicCcPref?.isVisible = newValue as Boolean
+            updateQuicAndFragment(newValue as Boolean, tlsFragmentPref?.value)
+            true
+        }
+        tlsFragmentPref?.setOnPreferenceChangeListener { _, newValue ->
+            updateQuicAndFragment(quicPref?.isChecked ?: false, newValue?.toString())
             true
         }
     }

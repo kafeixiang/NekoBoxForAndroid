@@ -18,8 +18,8 @@ import io.nekohasekai.sagernet.fmt.shadowsocksr.ShadowsocksRBean
 import io.nekohasekai.sagernet.fmt.shadowsocksr.parseShadowsocksR
 import io.nekohasekai.sagernet.fmt.snell.parseClashSnell
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
+import io.nekohasekai.sagernet.fmt.sstp.parseSSTPEndpoint
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailcatOutbound
-import io.nekohasekai.sagernet.fmt.tailscale.parseTailscaleEndpoint
 import io.nekohasekai.sagernet.fmt.tor.parseTorOutbound
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
 import io.nekohasekai.sagernet.fmt.openconnect.looksLikeOpenConnectConfig
@@ -975,11 +975,6 @@ object RawUpdater : GroupUpdater() {
                             proxies.add(bean)
                         }
 
-                        "tailscale" -> {
-                            val bean = parseTailscaleEndpoint(proxy)
-                            proxies.add(bean)
-                        }
-
                         "tailcat" -> {
                             val bean = parseTailcatOutbound(proxy)
                             proxies.add(bean)
@@ -1271,10 +1266,10 @@ object RawUpdater : GroupUpdater() {
         val ty = it.getStr("type")?.lowercase().orEmpty()
         val structured = runCatching {
             when (ty) {
-                "tailscale" -> parseTailscaleEndpoint(jsonObjectToMap(it))
                 "openconnect" -> parseOpenConnectEndpoint(jsonObjectToMap(it))
                 "openvpn-client", "openvpn" -> parseOpenVPNEndpoint(jsonObjectToMap(it))
                 "ikev2-client", "ikev2" -> parseIKEv2Endpoint(jsonObjectToMap(it))
+                "sstp-client", "sstp" -> parseSSTPEndpoint(jsonObjectToMap(it))
                 "masque-client", "masque" -> parseMASQUEEndpoint(jsonObjectToMap(it))
                 "tailcat" -> parseTailcatOutbound(jsonObjectToMap(it))
                 "tor" -> parseTorOutbound(jsonObjectToMap(it))
@@ -1323,7 +1318,8 @@ object RawUpdater : GroupUpdater() {
                             .mapNotNull {
                                 val ty = it.getStr("type")
                                 if (ty == null || ty == "" ||
-                                    ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest"
+                                    ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest" ||
+                                    ty.equals("tailscale", ignoreCase = true)
                                 ) {
                                     null
                                 } else {
@@ -1336,7 +1332,7 @@ object RawUpdater : GroupUpdater() {
                             .filterIsInstance<JSONObject>()
                             .mapNotNull {
                                 val ty = it.getStr("type")
-                                if (ty == null || ty == "") null else it
+                                if (ty == null || ty == "" || ty.equals("tailscale", ignoreCase = true)) null else it
                             }.mapTo(result) { parseSingBoxOutboundOrEndpoint(it) }
                     }
                     return result

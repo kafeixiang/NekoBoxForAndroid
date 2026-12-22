@@ -106,6 +106,10 @@ public abstract class StandardV2RayBean extends AbstractBean {
     public String clientCertificate;
     public String clientKey;
 
+    // --------------------------------------- TLS fragment (v14)
+    public String tlsFragment;
+    public String tlsFragmentFallbackDelay;
+
     // --------------------------------------- Transport Custom Headers (ws/http/httpupgrade/xhttp)
     public String customHeaders;
 
@@ -153,6 +157,8 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (JavaUtil.isNullOrBlank(clientCertificate)) clientCertificate = "";
         if (JavaUtil.isNullOrBlank(clientKey)) clientKey = "";
         if (JavaUtil.isNullOrBlank(customHeaders)) customHeaders = "";
+        if (JavaUtil.isNullOrBlank(tlsFragment)) tlsFragment = "";
+        if (JavaUtil.isNullOrBlank(tlsFragmentFallbackDelay)) tlsFragmentFallbackDelay = "500ms";
 
         if (wsMaxEarlyData == null) wsMaxEarlyData = 0;
         if (allowInsecure == null) allowInsecure = false;
@@ -185,7 +191,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(13);
+        output.writeInt(14);
         super.serialize(output);
         output.writeString(uuid);
         output.writeString(encryption);
@@ -279,6 +285,10 @@ public abstract class StandardV2RayBean extends AbstractBean {
         output.writeString(clientCertificate == null ? "" : clientCertificate);
         output.writeString(clientKey == null ? "" : clientKey);
         output.writeString(customHeaders == null ? "" : customHeaders);
+
+        // v14
+        output.writeString(tlsFragment == null ? "" : tlsFragment);
+        output.writeString(tlsFragmentFallbackDelay == null ? "" : tlsFragmentFallbackDelay);
     }
 
     @Override
@@ -441,6 +451,15 @@ public abstract class StandardV2RayBean extends AbstractBean {
             clientCertificate = "";
             clientKey = "";
             customHeaders = "";
+        }
+
+        // v14
+        if (version >= 14) {
+            tlsFragment = input.readString();
+            tlsFragmentFallbackDelay = input.readString();
+        } else {
+            tlsFragment = "";
+            tlsFragmentFallbackDelay = "500ms";
         }
 
         // Note: xhttp fields are read in the switch case above when version >= 4

@@ -7,9 +7,14 @@ import io.nekohasekai.sagernet.api.DaemonProto
 import io.nekohasekai.sagernet.api.DashboardDaemonClient
 import io.nekohasekai.sagernet.api.OpenConnectEndpointStatus
 import io.nekohasekai.sagernet.api.OpenVPNEndpointStatus
+import io.nekohasekai.sagernet.api.ProtoWireReader
 import io.nekohasekai.sagernet.api.ProxyGroupItem
+import io.nekohasekai.sagernet.api.TaildropOutgoingFileMeta
 import io.nekohasekai.sagernet.api.TailscaleEndpointStatus
 import io.nekohasekai.sagernet.api.TailscalePeer
+import io.nekohasekai.sagernet.api.VpnBrowserHeader
+import io.nekohasekai.sagernet.api.VpnBrowserMode
+import io.nekohasekai.sagernet.api.VpnEndpointStatus
 import io.nekohasekai.sagernet.ui.sortProxyGroupNodes
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
@@ -299,6 +304,9 @@ class DashboardParityTest {
         DashboardDaemonClient.tailscaleEndpoints.value = listOf(
             TailscaleEndpointStatus(tag = "g-65", backendState = "Running"),
         )
+        DashboardDaemonClient.vpnEndpoints.value = listOf(
+            VpnEndpointStatus(endpointTag = "g-68", protocolName = "SSTP", state = "connected"),
+        )
         DashboardDaemonClient.openConnectEndpoints.value = listOf(
             OpenConnectEndpointStatus(tag = "g-66", state = "connected"),
         )
@@ -309,6 +317,7 @@ class DashboardParityTest {
         DashboardDaemonClient.onServiceStateChanged(false)
 
         assertTrue(DashboardDaemonClient.tailscaleEndpoints.value.isEmpty())
+        assertTrue(DashboardDaemonClient.vpnEndpoints.value.isEmpty())
         assertTrue(DashboardDaemonClient.openConnectEndpoints.value.isEmpty())
         assertTrue(DashboardDaemonClient.openVPNEndpoints.value.isEmpty())
     }
@@ -696,5 +705,107 @@ class DashboardParityTest {
             hysteriaBean = HysteriaBean().apply { protocolVersion = 2; obfuscation = "secret"; enableRealm = true },
         )
         assertEquals("Hysteria2/UDP/Obfs/Realm", hy2.displayDetailedType())
+    }
+
+    @Test
+    fun unifiedVpnEndpointsProto_f5SamlCookieValidation_andTaildropUnknownSize() {
+        // 1. Unified VPNStatusUpdate with tunnel info + F5 SAML empty-finalURL cookie challenge
+        val cookiesOut = ByteArrayOutputStream()
+        // finalURL intentionally omitted ("") for F5 SAML (sing-box 6cb468d2a9)
+        writeString(cookiesOut, 2, "MRHSession")
+        val browserOut = ByteArrayOutputStream()
+        writeString(browserOut, 1, "https://f5.corp.example/my.policy")
+        writeString(browserOut, 2, "f5-storage")
+        writeBytes(browserOut, 4, cookiesOut.toByteArray())
+
+        val chalOut = ByteArrayOutputStream()
+        writeString(chalOut, 1, "chal-f5")
+        writeString(chalOut, 3, "Sign in with F5 SAML")
+        writeBytes(chalOut, 6, browserOut.toByteArray())
+        writeInt(chalOut, 8, 1700000100L)
+        writeString(chalOut, 9, "alice")
+
+        val tunnelOut = ByteArrayOutputStream()
+        writeString(tunnelOut, 1, "sstp.example.com:443")
+        writeString(tunnelOut, 2, "TLS")
+        writeString(tunnelOut, 4, "f5")
+        writeString(tunnelOut, 6, "peap")
+        writeString(tunnelOut, 7, "10.0.0.2")
+        writeString(tunnelOut, 8, "10.0.0.1")
+        writeString(tunnelOut, 9, "10.0.0.2/32")
+        writeInt(tunnelOut, 12, 1400L)
+
+        val epOut = ByteArrayOutputStream()
+        writeString(epOut, 1, "g-80")
+        writeString(epOut, 2, "openconnect")
+        writeString(epOut, 3, "OpenConnect")
+        writeString(epOut, 4, "auth-pending")
+        writeString(epOut, 7, "previous timeout")
+        writeBytes(epOut, 8, tunnelOut.toByteArray())
+        writeBytes(epOut, 9, chalOut.toByteArray())
+
+        val updateOut = ByteArrayOutputStream()
+        writeBytes(updateOut, 1, epOut.toByteArray())
+
+        val parsed = DaemonProto.parseVpnStatusUpdate(updateOut.toByteArray()).single()
+        assertEquals("g-80", parsed.endpointTag)
+        assertEquals("OpenConnect", parsed.protocolName)
+        assertEquals("auth-pending", parsed.state)
+        assertEquals("previous timeout", parsed.lastError)
+        assertEquals("peap", parsed.tunnelInfo?.authMethod)
+        assertEquals("10.0.0.2", parsed.tunnelInfo?.localAddress)
+        assertEquals("10.0.0.1", parsed.tunnelInfo?.remoteAddress)
+        assertEquals(1400, parsed.tunnelInfo?.mtu)
+
+        val browser = parsed.authChallenge?.browser
+        assertNotNull(browser)
+        assertTrue(browser!!.isValid)
+        val cookieMode = browser.mode as VpnBrowserMode.Cookie
+        assertEquals("", cookieMode.finalURL)
+        assertEquals(listOf("MRHSession"), cookieMode.names)
+
+        // Notification watcher triggers on new auth-pending and deduplicates same challenge ID
+        val notices1 = io.nekohasekai.sagernet.bg.VpnAuthNotificationWatcher.computeNotices(emptyMap(), listOf(parsed))
+        assertEquals(1, notices1.size)
+        assertEquals("chal-f5", notices1[0].challengeId)
+        val notices2 = io.nekohasekai.sagernet.bg.VpnAuthNotificationWatcher.computeNotices(mapOf("g-80" to "chal-f5"), listOf(parsed))
+        assertTrue(notices2.isEmpty())
+
+        // 2. Unified browser response submission with headers + cookies
+        val respFrame = DaemonProto.buildVpnBrowserResponseSubmission(
+            endpointTag = "g-80",
+            challengeID = "chal-f5",
+            finalURL = "https://f5.corp.example/done",
+            cookies = listOf("MRHSession" to "abc123"),
+            headers = listOf(VpnBrowserHeader("X-Token", listOf("t1"))),
+        )
+        assertEquals(0.toByte(), respFrame[0])
+
+        // 3. Taildrop SendStart encodes unknown size (-1L) properly as proto3 varint
+        val startFrame = DaemonProto.buildTaildropSendStartFrame(
+            endpointTag = "ts-ep",
+            peerStableID = "peer-1",
+            files = listOf(TaildropOutgoingFileMeta("stream.bin", -1L)),
+        )
+        assertEquals(0.toByte(), startFrame[0])
+        val msgReader = ProtoWireReader(startFrame.copyOfRange(5, startFrame.size))
+        val (msgTag, msgWire) = msgReader.readTag()!!
+        assertEquals(1, msgTag)
+        assertEquals(2, msgWire)
+        val startReader = ProtoWireReader(msgReader.readBytes())
+        var decodedSize = 0L
+        while (startReader.hasMore()) {
+            val (t, w) = startReader.readTag() ?: break
+            if (t == 3 && w == 2) {
+                val fReader = ProtoWireReader(startReader.readBytes())
+                while (fReader.hasMore()) {
+                    val (ft, fw) = fReader.readTag() ?: break
+                    if (ft == 2 && fw == 0) decodedSize = fReader.readVarint() else fReader.skip(fw)
+                }
+            } else {
+                startReader.skip(w)
+            }
+        }
+        assertEquals(-1L, decodedSize)
     }
 }

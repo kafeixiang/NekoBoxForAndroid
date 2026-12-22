@@ -218,7 +218,7 @@ func TestHysteria1LiveE2E(t *testing.T) {
 			Options: &option.DirectOutboundOptions{},
 		}},
 		Route: &option.RouteOptions{
-			Final: "direct",
+			Final: option.OutboundReference{Tag: "direct"},
 		},
 	}
 
@@ -300,13 +300,13 @@ func TestHysteria1LiveE2E(t *testing.T) {
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "hy1-out",
+								Outbound: option.OutboundReference{Tag: "hy1-out"},
 							},
 						},
 					},
 				},
 			},
-			Final: "hy1-out",
+			Final: option.OutboundReference{Tag: "hy1-out"},
 		},
 	}
 
@@ -503,7 +503,7 @@ func TestHysteria1AuthBytes(t *testing.T) {
 			Options: &option.DirectOutboundOptions{},
 		}},
 		Route: &option.RouteOptions{
-			Final: "direct",
+			Final: option.OutboundReference{Tag: "direct"},
 		},
 	}
 

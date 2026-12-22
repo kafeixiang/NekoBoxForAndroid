@@ -11,6 +11,7 @@ import io.nekohasekai.sagernet.ui.profile.ProfileSettingsActivity
 import moe.matsuri.nb4a.proxy.PreferenceBinding
 import moe.matsuri.nb4a.proxy.PreferenceBindingManager
 import moe.matsuri.nb4a.proxy.Type
+import moe.matsuri.nb4a.ui.SimpleMenuPreference
 
 class AnyTLSSettingsActivity : ProfileSettingsActivity<AnyTLSBean>() {
     override fun createEntity() = AnyTLSBean().applyDefaultValues()
@@ -28,6 +29,8 @@ class AnyTLSSettingsActivity : ProfileSettingsActivity<AnyTLSBean>() {
     private val echConfig = pbm.add(PreferenceBinding(Type.Text, "echConfig"))
     private val realityPubKey = pbm.add(PreferenceBinding(Type.Text, "realityPubKey"))
     private val realityShortId = pbm.add(PreferenceBinding(Type.Text, "realityShortId"))
+    private val tlsFragment = pbm.add(PreferenceBinding(Type.Text, "tlsFragment"))
+    private val tlsFragmentFallbackDelay = pbm.add(PreferenceBinding(Type.Text, "tlsFragmentFallbackDelay"))
 
     override fun AnyTLSBean.init() {
         pbm.writeToCacheAll(this)
@@ -43,12 +46,19 @@ class AnyTLSSettingsActivity : ProfileSettingsActivity<AnyTLSBean>() {
         rootKey: String?
     ) {
         addPreferencesFromResource(R.xml.anytls_preferences)
+        pbm.setPreferenceFragment(this)
 
         findPreference<EditTextPreference>(Key.SERVER_PORT)!!.apply {
             setOnBindEditTextListener(EditTextPreferenceModifiers.Port)
         }
         findPreference<EditTextPreference>("password")!!.apply {
             summaryProvider = PasswordSummaryProvider
+        }
+        val tlsFragmentPref = tlsFragment.preference as SimpleMenuPreference
+        tlsFragmentFallbackDelay.preference.isVisible = tlsFragmentPref.value == "segment"
+        tlsFragmentPref.setOnPreferenceChangeListener { _, newValue ->
+            tlsFragmentFallbackDelay.preference.isVisible = newValue?.toString() == "segment"
+            true
         }
     }
 }

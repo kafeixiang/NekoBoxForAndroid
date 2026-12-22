@@ -5,8 +5,8 @@ import io.nekohasekai.sagernet.fmt.openconnect.OpenConnectBean
 import io.nekohasekai.sagernet.fmt.openconnect.parseOpenConnectEndpoint
 import io.nekohasekai.sagernet.fmt.openvpn.OpenVPNBean
 import io.nekohasekai.sagernet.fmt.openvpn.parseOpenVPNEndpoint
+import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
 import io.nekohasekai.sagernet.fmt.tailscale.TailcatBean
-import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
 import io.nekohasekai.sagernet.fmt.wireguard.WireGuardBean
 import io.nekohasekai.sagernet.group.RawUpdater
 import org.json.JSONObject
@@ -140,21 +140,30 @@ class Batch6ProtocolUiParityTest {
                   "tag": "ovpn-lab",
                   "server": "lab.example.com",
                   "server_port": 1194
+                },
+                {
+                  "type": "sstp-client",
+                  "tag": "sstp-corp",
+                  "server": "sstp.corp.test",
+                  "server_port": 443,
+                  "username": "alice",
+                  "password": "secret"
                 }
               ]
             }
             """.trimIndent()
         )
         val beans = RawUpdater.parseJSON(json)
+        // Tailscale endpoint is intentionally skipped; tailcat, openconnect, openvpn-client, sstp-client are parsed.
         assertEquals(4, beans.size)
         assertTrue(beans[0] is TailcatBean)
         assertEquals("tc-node", beans[0].name)
-        assertTrue(beans[1] is TailscaleBean)
-        assertEquals("ts-home", beans[1].name)
-        assertEquals("pixel-9", (beans[1] as TailscaleBean).hostname)
-        assertTrue(beans[2] is OpenConnectBean)
-        assertEquals("oc-work", beans[2].name)
-        assertTrue(beans[3] is OpenVPNBean)
-        assertEquals("ovpn-lab", beans[3].name)
+        assertTrue(beans[1] is OpenConnectBean)
+        assertEquals("oc-work", beans[1].name)
+        assertTrue(beans[2] is OpenVPNBean)
+        assertEquals("ovpn-lab", beans[2].name)
+        assertTrue(beans[3] is SSTPBean)
+        assertEquals("sstp-corp", beans[3].name)
+        assertEquals("sstp.corp.test", beans[3].serverAddress)
     }
 }

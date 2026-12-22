@@ -24,6 +24,8 @@ public class TrustTunnelBean extends AbstractBean {
     public String certPublicKeySha256;
     public String alpn;
     public String utlsFingerprint;
+    public String tlsFragment;
+    public String tlsFragmentFallbackDelay;
 
     @Override
     public void initializeDefaultValues() {
@@ -40,12 +42,16 @@ public class TrustTunnelBean extends AbstractBean {
         if (certPublicKeySha256 == null) certPublicKeySha256 = "";
         if (alpn == null) alpn = "";
         if (utlsFingerprint == null) utlsFingerprint = "";
+        if (tlsFragment == null) tlsFragment = "";
+        if (tlsFragmentFallbackDelay == null || tlsFragmentFallbackDelay.isEmpty()) {
+            tlsFragmentFallbackDelay = "500ms";
+        }
         if (serverPort == null || serverPort == 0) serverPort = 443;
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(2);
+        output.writeInt(3);
         super.serialize(output);
         output.writeString(username);
         output.writeString(password);
@@ -59,6 +65,9 @@ public class TrustTunnelBean extends AbstractBean {
         output.writeString(certPublicKeySha256);
         output.writeString(alpn);
         output.writeString(utlsFingerprint);
+        // v3
+        output.writeString(tlsFragment == null ? "" : tlsFragment);
+        output.writeString(tlsFragmentFallbackDelay == null ? "" : tlsFragmentFallbackDelay);
     }
 
     @Override
@@ -80,6 +89,13 @@ public class TrustTunnelBean extends AbstractBean {
             utlsFingerprint = input.readString();
         } else {
             utlsFingerprint = "";
+        }
+        if (version >= 3) {
+            tlsFragment = input.readString();
+            tlsFragmentFallbackDelay = input.readString();
+        } else {
+            tlsFragment = "";
+            tlsFragmentFallbackDelay = "500ms";
         }
     }
 

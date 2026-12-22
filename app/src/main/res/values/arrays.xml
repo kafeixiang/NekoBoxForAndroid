@@ -346,6 +346,8 @@
         <item>quic</item>
         <item>dns</item>
         <item>stun</item>
+        <item>wireguard</item>
+        <item>tailscale-disco</item>
         <item>bittorrent</item>
         <item>dtls</item>
         <item>ssh</item>
@@ -359,6 +361,8 @@
         <item>quic</item>
         <item>dns</item>
         <item>stun</item>
+        <item>wireguard</item>
+        <item>tailscale-disco</item>
         <item>bittorrent</item>
         <item>dtls</item>
         <item>ssh</item>
@@ -877,6 +881,7 @@
 
     <string-array name="mieru_multiplexing_entry">
         <item>Off</item>
+        <item>@string/default_word</item>
         <item>Low</item>
         <item>Middle</item>
         <item>High</item>
@@ -884,6 +889,7 @@
 
     <string-array name="mieru_multiplexing_value">
         <item>MULTIPLEXING_OFF</item>
+        <item>MULTIPLEXING_DEFAULT</item>
         <item>MULTIPLEXING_LOW</item>
         <item>MULTIPLEXING_MIDDLE</item>
         <item>MULTIPLEXING_HIGH</item>
@@ -1192,6 +1198,56 @@
     <string-array name="proxy_set_type">
         <item>@string/list</item>
         <item>@string/menu_group</item>
+    </string-array>
+
+    <string-array name="tls_fragment_method_entries">
+        <item>@string/off</item>
+        <item>@string/tls_fragment_segment</item>
+        <item>@string/tls_fragment_disorder</item>
+        <item>@string/tls_record_fragment</item>
+    </string-array>
+
+    <string-array name="tls_fragment_method_values">
+        <item />
+        <item>segment</item>
+        <item>disorder</item>
+        <item>record</item>
+    </string-array>
+
+    <string-array name="http_version_entry">
+        <item>@string/auto</item>
+        <item>HTTP/1.1</item>
+        <item>HTTP/2</item>
+        <item>HTTP/3</item>
+    </string-array>
+
+    <string-array name="http_version_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+    <string-array name="sstp_auth_methods_entry">
+        <item>MS-CHAPv2</item>
+        <item>EAP-MSCHAPv2</item>
+        <item>PEAP</item>
+        <item>MS-CHAP</item>
+        <item>CHAP</item>
+        <item>PAP</item>
+        <item>EAP-TLS</item>
+        <item>EAP-MD5</item>
+    </string-array>
+
+    <string-array name="sstp_auth_methods_value">
+        <item>mschapv2</item>
+        <item>eap-mschapv2</item>
+        <item>peap</item>
+        <item>mschap</item>
+        <item>chap</item>
+        <item>pap</item>
+        <item>eap-tls</item>
+        <item>eap-md5</item>
     </string-array>
 
 </resources>

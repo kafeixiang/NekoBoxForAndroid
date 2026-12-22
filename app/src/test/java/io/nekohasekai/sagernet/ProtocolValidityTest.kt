@@ -78,6 +78,9 @@ import io.nekohasekai.sagernet.fmt.shadowsocksr.ShadowsocksRBean
 import io.nekohasekai.sagernet.fmt.shadowsocksr.buildSingBoxOutboundShadowsocksRBean
 import io.nekohasekai.sagernet.fmt.shadowsocksr.parseShadowsocksR
 import io.nekohasekai.sagernet.fmt.shadowsocksr.toUri
+import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
+import io.nekohasekai.sagernet.fmt.sstp.buildSingBoxEndpointSSTPBean
+import io.nekohasekai.sagernet.fmt.sstp.parseSSTPEndpoint
 import io.nekohasekai.sagernet.fmt.tailscale.TailcatBean
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
 import io.nekohasekai.sagernet.fmt.tailscale.buildSingBoxEndpointTailscaleBean
@@ -85,7 +88,6 @@ import io.nekohasekai.sagernet.fmt.tailscale.buildSingBoxOutboundTailcatBean
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailcat
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailcatOutbound
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailscale
-import io.nekohasekai.sagernet.fmt.tailscale.parseTailscaleEndpoint
 import io.nekohasekai.sagernet.fmt.tailscale.toUri
 import io.nekohasekai.sagernet.fmt.tor.TorBean
 import io.nekohasekai.sagernet.fmt.tor.buildSingBoxOutboundTorBean
@@ -1903,30 +1905,20 @@ class ProtocolValidityTest {
         assertEquals(original.authKey, fromSub.authKey)
         assertEquals(original.hostname, fromSub.hostname)
 
-        // Test parseTailscaleEndpoint from Map
-        val map = mapOf<String, Any?>(
-            "tag" to "tailscale-node",
-            "auth_key" to "tskey-auth-xyz",
-            "control_url" to "https://hs.test.org",
-            "hostname" to "node-abc",
-            "exit_node" to "exit-us",
-            "ephemeral" to true,
-            "accept_routes" to true,
-            "advertise_routes" to listOf("10.10.0.0/16"),
-            "listen_port" to 45678,
-            "ssh_server" to true
-        )
-        val fromMap = parseTailscaleEndpoint(map)
-        assertEquals("tailscale-node", fromMap.name)
-        assertEquals("tskey-auth-xyz", fromMap.authKey)
-        assertEquals("https://hs.test.org", fromMap.controlURL)
-        assertEquals("node-abc", fromMap.hostname)
-        assertEquals("exit-us", fromMap.exitNode)
-        assertEquals(true, fromMap.ephemeral)
-        assertEquals(true, fromMap.acceptRoutes)
-        assertEquals("10.10.0.0/16", fromMap.advertiseRoutes)
-        assertEquals(45678, fromMap.listenPort)
-        assertEquals(true, fromMap.sshServer)
+        // Verify sing-box JSON tailscale endpoint is intentionally skipped (matches husi)
+        val tsSingBoxJson = """
+            {
+              "endpoints": [
+                {
+                  "type": "tailscale",
+                  "tag": "ts-ep",
+                  "auth_key": "tskey-auth-xyz"
+                }
+              ]
+            }
+        """.trimIndent()
+        val skipped = runBlocking { RawUpdater.parseRaw(tsSingBoxJson) }
+        assertTrue(skipped.isNullOrEmpty())
 
         // Test ProxyEntity integration
         val entity = ProxyEntity().apply { putBean(original) }
@@ -2261,6 +2253,8 @@ class ProtocolValidityTest {
             "io.nekohasekai.sagernet.ui.profile.HysteriaSettingsActivity",
             "io.nekohasekai.sagernet.ui.profile.OpenVPNSettingsActivity",
             "io.nekohasekai.sagernet.ui.profile.OpenConnectSettingsActivity",
+            "io.nekohasekai.sagernet.ui.profile.IKEv2SettingsActivity",
+            "io.nekohasekai.sagernet.ui.profile.SSTPSettingsActivity",
             "io.nekohasekai.sagernet.ui.profile.TailcatSettingsActivity",
             "io.nekohasekai.sagernet.ui.profile.TailscaleSettingsActivity",
             "io.nekohasekai.sagernet.ui.profile.TorSettingsActivity",
@@ -2621,5 +2615,192 @@ class ProtocolValidityTest {
         val logoutReq = io.nekohasekai.sagernet.api.DaemonProto.buildTailscaleLogoutRequest("tailscale-in")
         assertTrue(logoutReq.size > 5)
         assertEquals(0.toByte(), logoutReq[0])
+    }
+
+    @Test
+    fun testSSTPBeanBuildingParsingAndKryoRoundtrip() {
+        val bean = SSTPBean().apply {
+            initializeDefaultValues()
+            name = "Corp SSTP"
+            serverAddress = "sstp.example.com"
+            serverPort = 443
+            host = "vpn.example.com"
+            mtu = 1400
+            authMethods = "peap,mschapv2"
+            username = "alice"
+            password = "secret"
+            identity = "alice@corp"
+            mppe = true
+            eapTlsServerName = "radius.example.com"
+            eapTlsInsecure = false
+            eapTlsCertificate = "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----"
+            serverName = "sstp.example.com"
+            alpn = "http/1.1"
+            tlsFragment = "disorder"
+            tlsFragmentFallbackDelay = "500ms"
+            ech = true
+            echConfig = "ECHCFG"
+            echQueryServerName = "dns.example.com"
+        }
+
+        // Kryo roundtrip & ProxyEntity integration
+        val cloned = bean.clone()
+        assertEquals("Corp SSTP", cloned.name)
+        assertEquals("sstp.example.com", cloned.serverAddress)
+        assertEquals("peap,mschapv2", cloned.authMethods)
+        assertEquals("disorder", cloned.tlsFragment)
+        assertTrue(cloned.shouldShowEapTls())
+        val entity = ProxyEntity().apply { putBean(bean) }
+        assertEquals(ProxyEntity.TYPE_SSTP, entity.type)
+        assertEquals("SSTP", entity.displayType())
+
+        // sing-box endpoint build
+        val ep = buildSingBoxEndpointSSTPBean(bean)
+        assertEquals("sstp-client", ep.type)
+        assertEquals("sstp.example.com", ep.server)
+        assertEquals(443, ep.server_port)
+        assertEquals("vpn.example.com", ep.host)
+        assertEquals(1400, ep.mtu)
+        assertEquals(listOf("peap", "mschapv2"), ep.auth_methods)
+        assertEquals("alice", ep.username)
+        assertEquals("secret", ep.password)
+        assertEquals("alice@corp", ep.identity)
+        assertEquals(true, ep.mppe)
+        assertNotNull(ep.eap_tls)
+        assertEquals("radius.example.com", ep.eap_tls.server_name)
+        assertNotNull(ep.tls)
+        assertEquals("disorder", ep.tls.fragment)
+        assertNull(ep.tls.fragment_fallback_delay) // only set for "segment"
+        assertEquals(true, ep.tls.ech.enabled)
+        assertEquals("dns.example.com", ep.tls.ech.query_server_name)
+
+        // Segment mode sets fallback delay
+        bean.tlsFragment = "segment"
+        val epSeg = buildSingBoxEndpointSSTPBean(bean)
+        assertEquals("segment", epSeg.tls.fragment)
+        assertEquals("500ms", epSeg.tls.fragment_fallback_delay)
+
+        // RawUpdater sing-box JSON import
+        val sstpJson = """
+            {
+              "endpoints": [
+                {
+                  "type": "sstp-client",
+                  "tag": "My-SSTP",
+                  "server": "1.2.3.4",
+                  "server_port": 8443,
+                  "host": "edge.example.com",
+                  "auth_methods": ["eap-tls"],
+                  "eap_tls": {
+                    "server_name": "eap.example.com",
+                    "insecure": true
+                  },
+                  "tls": {
+                    "server_name": "sni.example.com",
+                    "fragment": "record"
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = runBlocking { RawUpdater.parseRaw(sstpJson) }
+        assertNotNull(parsed)
+        assertEquals(1, parsed!!.size)
+        val parsedBean = parsed[0] as SSTPBean
+        assertEquals("My-SSTP", parsedBean.name)
+        assertEquals("1.2.3.4", parsedBean.serverAddress)
+        assertEquals(8443, parsedBean.serverPort)
+        assertEquals("eap-tls", parsedBean.authMethods)
+        assertEquals("eap.example.com", parsedBean.eapTlsServerName)
+        assertEquals(true, parsedBean.eapTlsInsecure)
+        assertEquals("record", parsedBean.tlsFragment)
+        assertFalse(SSTPBean.needsCredentials(parsedBean.parsedAuthMethods()))
+        assertTrue(SSTPBean.usesEapTls(parsedBean.parsedAuthMethods()))
+    }
+
+    @Test
+    fun testHttpMasqueNaiveRotationTlsFragmentAndMieruDefault() {
+        // 1. HttpBean: HTTP/1.1 must omit connection_rotation_interval; HTTP/2 & TLS disorder emitted
+        val http1 = io.nekohasekai.sagernet.fmt.http.HttpBean().apply {
+            initializeDefaultValues()
+            serverAddress = "proxy.example.com"
+            serverPort = 443
+            security = "tls"
+            httpVersion = 1
+            disableVersionFallback = true
+            connectionRotationInterval = "5m"
+            tlsFragment = "disorder"
+        }
+        val outHttp1 = buildSingBoxOutboundStandardV2RayBean(http1) as SingBoxOptions.Outbound_HTTPOptions
+        assertEquals(1, outHttp1.version)
+        assertNull(outHttp1.connection_rotation_interval)
+        assertEquals("disorder", outHttp1.tls.fragment)
+        assertNull(outHttp1.tls.fragment_fallback_delay)
+
+        val http2 = http1.clone().apply {
+            httpVersion = 2
+            tlsFragment = "segment"
+            tlsFragmentFallbackDelay = "300ms"
+        }
+        val outHttp2 = buildSingBoxOutboundStandardV2RayBean(http2) as SingBoxOptions.Outbound_HTTPOptions
+        assertEquals(2, outHttp2.version)
+        assertEquals(true, outHttp2.disable_version_fallback)
+        assertEquals("5m", outHttp2.connection_rotation_interval)
+        assertEquals("segment", outHttp2.tls.fragment)
+        assertEquals("300ms", outHttp2.tls.fragment_fallback_delay)
+
+        // 2. MASQUE: connection_rotation_interval omitted on HTTP/1.1, emitted on HTTP/2 & HTTP/3; TLS fragment emitted
+        val mq = MASQUEBean().apply {
+            initializeDefaultValues()
+            serverAddress = "masque.example.com"
+            serverPort = 443
+            httpVersion = 2
+            connectionRotationInterval = "10m"
+            enableTLS = true
+            tlsFragment = "disorder"
+        }
+        val mqOut = buildSingBoxEndpointMASQUEBean(mq)
+        assertEquals("10m", mqOut.connection_rotation_interval)
+        assertEquals("disorder", mqOut.tls.fragment)
+        mq.httpVersion = 1
+        assertNull(buildSingBoxEndpointMASQUEBean(mq).connection_rotation_interval)
+
+        // 3. AnyTLS: TLS fragment
+        val anyTls = moe.matsuri.nb4a.proxy.anytls.AnyTLSBean().apply {
+            initializeDefaultValues()
+            serverAddress = "any.example.com"
+            serverPort = 443
+            password = "pwd"
+            tlsFragment = "disorder"
+        }
+        val anyOut = moe.matsuri.nb4a.proxy.anytls.buildSingBoxOutboundAnyTLSBean(anyTls)
+        assertEquals("disorder", anyOut.tls.fragment)
+
+        // 4. TrustTunnel: TLS fragment only when !quic
+        val tt = TrustTunnelBean().apply {
+            initializeDefaultValues()
+            serverAddress = "tt.example.com"
+            serverPort = 443
+            username = "u"
+            password = "p"
+            quic = false
+            tlsFragment = "disorder"
+        }
+        assertEquals("disorder", buildSingBoxOutboundTrustTunnelBean(tt).tls.fragment)
+        tt.quic = true
+        assertNull(buildSingBoxOutboundTrustTunnelBean(tt).tls.fragment)
+
+        // 5. Naive: connection_rotation_interval
+        val naive = NaiveBean().apply {
+            initializeDefaultValues()
+            serverAddress = "naive.example.com"
+            serverPort = 443
+            connectionRotationInterval = "15m"
+        }
+        assertEquals("15m", buildSingBoxOutboundNaiveBean(naive).connection_rotation_interval)
+
+        // 6. Mieru default multiplexing is MULTIPLEXING_DEFAULT
+        val mieru = MieruBean().apply { initializeDefaultValues() }
+        assertEquals("MULTIPLEXING_DEFAULT", mieru.multiplexing)
     }
 }

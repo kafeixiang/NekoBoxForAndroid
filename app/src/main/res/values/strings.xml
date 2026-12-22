@@ -870,7 +870,7 @@
     <string name="route_source_port_title">Source Port</string>
     <string name="route_network_title">Transport Network</string>
     <string name="route_protocol_title">Sniffed Protocol</string>
-    <string name="route_protocol_hint">Match sniffed protocol: tls, http, quic, dns, stun, bittorrent, dtls, ssh, rdp, ntp</string>
+    <string name="route_protocol_hint">Match sniffed protocol: tls, http, quic, dns, stun, wireguard, tailscale-disco, bittorrent, dtls, ssh, rdp, ntp</string>
     <string name="route_action_route">Route (Send to Outbound)</string>
     <string name="route_action_route_options">Route Options (TLS Fragment / Redirect)</string>
     <string name="route_action_reject">Reject (Block Traffic)</string>
@@ -926,8 +926,8 @@
 
     <string name="route_ip_version">IP Version</string>
     <string name="ip_version_any">Any (IPv4 &amp; IPv6)</string>
-    <string name="route_client">QUIC Client</string>
-    <string name="route_client_summary">Match client type for QUIC (e.g. chromium, safari, firefox, quic-go)</string>
+    <string name="route_client">Client</string>
+    <string name="route_client_summary">Match sniffed client type (e.g. chromium, safari, firefox, quic-go, tailscale, unknown)</string>
     <string name="route_network_is_expensive">Metered Network</string>
     <string name="route_network_is_expensive_summary">Match metered network (cellular data or mobile hotspot)</string>
     <string name="route_network_is_constrained">Constrained Network</string>
@@ -1194,4 +1194,41 @@
     <string name="tailscale_ping_peer_relay_address">Peer Relay</string>
     <string name="tailscale_online">Online</string>
     <string name="tailscale_offline">Offline</string>
+
+    <!-- SSTP, TLS Fragment, Connection Rotation, Route & Unified VPN -->
+    <string name="action_sstp" translatable="false">SSTP</string>
+    <string name="sstp_host">HTTP Host</string>
+    <string name="sstp_auth_methods">Authentication Methods</string>
+    <string name="sstp_auth_methods_default">Default (auto-negotiate)</string>
+    <string name="sstp_mppe">Enable MPPE</string>
+    <string name="sstp_eap_identity">EAP Identity</string>
+    <string name="sstp_eap_tls_category">EAP-TLS Settings</string>
+    <string name="sstp_eap_tls_server_name">EAP-TLS Server Name</string>
+    <string name="sstp_eap_tls_insecure">EAP-TLS Allow Insecure</string>
+    <string name="sstp_eap_tls_certificate">EAP-TLS CA Certificate</string>
+    <string name="sstp_ech_query_server_name">ECH Query Server Name</string>
+    <string name="tls_fragment">TLS Fragment</string>
+    <string name="tls_fragment_segment">Segment (In-Order)</string>
+    <string name="tls_fragment_disorder">Disorder (Out-of-Order)</string>
+    <string name="http_version">HTTP Version</string>
+    <string name="http_disable_version_fallback">Disable Version Fallback</string>
+    <string name="connection_rotation_interval">Connection Rotation Interval</string>
+    <string name="connection_rotation_interval_hint">Duration before rotating pooled connections (e.g. 5m, 1h). Not supported on HTTP/1.1.</string>
+    <string name="route_resolve_route_only">Route Only</string>
+    <string name="route_resolve_route_only_summary">Only resolve addresses for routing without replacing the destination address</string>
+    <string name="route_gateway_mac_address">Gateway MAC Address</string>
+    <string name="route_gateway_mac_address_hint">One gateway MAC address per line (e.g. aa:bb:cc:dd:ee:ff)</string>
+    <string name="vpn_endpoints">VPN Endpoints</string>
+    <string name="vpn_endpoints_not_configured">No VPN endpoint in current configuration</string>
+    <string name="vpn_auth_notif_channel">VPN Authentication</string>
+    <string name="vpn_auth_notif_text">Authentication required — tap to sign in</string>
+    <string name="vpn_tunnel_auth_method">Auth Method</string>
+    <string name="vpn_tunnel_local_address">Local Address</string>
+    <string name="vpn_tunnel_remote_address">Remote Address</string>
+    <string name="vpn_tunnel_flavor">Protocol Flavor</string>
+    <string name="vpn_last_error">Last Error</string>
+    <string name="vpn_auth_header_manual_notice">Complete login in browser and enter the requested header values below.</string>
+    <string name="vpn_auth_header_value_hint">Header value</string>
+    <string name="vpn_auth_submit">Submit</string>
+    <string name="vpn_auth_cancel">Cancel Auth</string>
 </resources>

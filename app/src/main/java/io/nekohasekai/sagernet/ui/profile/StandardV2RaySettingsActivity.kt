@@ -47,6 +47,8 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
     private val realityShortId = pbm.add(PreferenceBinding(Type.Text, "realityShortId"))
     private val tlsSpoof = pbm.add(PreferenceBinding(Type.Text, "tlsSpoof"))
     private val tlsSpoofMethod = pbm.add(PreferenceBinding(Type.Text, "tlsSpoofMethod"))
+    private val tlsFragment = pbm.add(PreferenceBinding(Type.Text, "tlsFragment"))
+    private val tlsFragmentFallbackDelay = pbm.add(PreferenceBinding(Type.Text, "tlsFragmentFallbackDelay"))
     private val tlsMinVersion = pbm.add(PreferenceBinding(Type.Text, "tlsMinVersion"))
     private val tlsMaxVersion = pbm.add(PreferenceBinding(Type.Text, "tlsMaxVersion"))
     private val tlsCipherSuites = pbm.add(PreferenceBinding(Type.Text, "tlsCipherSuites"))
@@ -97,6 +99,12 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         tmpBean = this // copy bean
         pbm.writeToCacheAll(this)
 
+        if (this is HttpBean) {
+            DataStore.profileCacheStore.putString("httpVersion", (httpVersion ?: 0).toString())
+            DataStore.profileCacheStore.putBoolean("disableVersionFallback", disableVersionFallback == true)
+            DataStore.profileCacheStore.putString("connectionRotationInterval", connectionRotationInterval ?: "")
+        }
+
         if (!xhttpExtra.isNullOrBlank()) {
             try {
                 val json = org.json.JSONObject(xhttpExtra)
@@ -114,6 +122,21 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
 
     override fun StandardV2RayBean.serialize() {
         pbm.fromCacheAll(this)
+
+        if (this is HttpBean) {
+            val ver = DataStore.profileCacheStore.getString("httpVersion")?.toIntOrNull() ?: 0
+            httpVersion = ver
+            if (ver == 3 && (security.isNullOrBlank() || security == "none")) {
+                security = "tls"
+            }
+            if (ver == 1) {
+                disableVersionFallback = false
+                connectionRotationInterval = ""
+            } else {
+                disableVersionFallback = DataStore.profileCacheStore.getBoolean("disableVersionFallback", false)
+                connectionRotationInterval = DataStore.profileCacheStore.getString("connectionRotationInterval") ?: ""
+            }
+        }
 
         val noGrpc = DataStore.profileCacheStore.getBoolean("xhttpNoGrpcHeader", false)
         val noSse = DataStore.profileCacheStore.getBoolean("xhttpNoSseHeader", false)
@@ -178,6 +201,48 @@ abstract class StandardV2RaySettingsActivity : ProfileSettingsActivity<StandardV
         (clientKey.preference as EditTextPreference).summaryProvider = PasswordSummaryProvider
         username.preference.isVisible = isHttp
         password.preference.isVisible = isHttp
+
+        val httpVersionPref = findPreference<SimpleMenuPreference>("httpVersion")!!
+        val disableVersionFallbackPref = findPreference<SwitchPreference>("disableVersionFallback")!!
+        val connectionRotationIntervalPref = findPreference<EditTextPreference>("connectionRotationInterval")!!
+
+        fun updateHttpOptions(ver: Int) {
+            if (!isHttp) {
+                httpVersionPref.isVisible = false
+                disableVersionFallbackPref.isVisible = false
+                connectionRotationIntervalPref.isVisible = false
+                return
+            }
+            httpVersionPref.isVisible = true
+            val isHttp1 = ver == 1
+            disableVersionFallbackPref.isVisible = !isHttp1
+            connectionRotationIntervalPref.isVisible = !isHttp1
+            if (isHttp1 && disableVersionFallbackPref.isChecked) {
+                disableVersionFallbackPref.isChecked = false
+            }
+            if (ver == 3) {
+                val secPref = security.preference as SimpleMenuPreference
+                if (secPref.value != "tls") {
+                    secPref.value = "tls"
+                    updateTls("tls")
+                }
+            }
+        }
+        updateHttpOptions(httpVersionPref.value?.toIntOrNull() ?: 0)
+        httpVersionPref.setOnPreferenceChangeListener { _, newValue ->
+            updateHttpOptions(newValue?.toString()?.toIntOrNull() ?: 0)
+            true
+        }
+
+        val tlsFragmentPref = tlsFragment.preference as SimpleMenuPreference
+        fun updateTlsFragmentDelay(method: String?) {
+            tlsFragmentFallbackDelay.preference.isVisible = method == "segment"
+        }
+        updateTlsFragmentDelay(tlsFragmentPref.value)
+        tlsFragmentPref.setOnPreferenceChangeListener { _, newValue ->
+            updateTlsFragmentDelay(newValue?.toString())
+            true
+        }
 
         if (tmpBean is TrojanBean) {
             uuid.preference.title = resources.getString(R.string.password)

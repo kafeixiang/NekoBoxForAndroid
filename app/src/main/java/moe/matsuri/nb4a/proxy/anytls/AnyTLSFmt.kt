@@ -47,6 +47,13 @@ fun buildSingBoxOutboundAnyTLSBean(bean: AnyTLSBean): SingBoxOptions.Outbound_An
                     config = listOf(it)
                 }
             }
+            val fragMethod = bean.tlsFragment.blankAsNull()
+            if (fragMethod != null) {
+                fragment = fragMethod
+                if (fragMethod == "segment") {
+                    fragment_fallback_delay = bean.tlsFragmentFallbackDelay.blankAsNull()
+                }
+            }
         }
     }
 }

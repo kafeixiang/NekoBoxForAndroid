@@ -137,6 +137,91 @@ data class OpenVPNChallenge(
     val deadline: Long = 0L,
 )
 
+data class VpnTunnelInfo(
+    val server: String = "",
+    val transport: String = "",
+    val network: String = "",
+    val flavor: String = "",
+    val cipher: String = "",
+    val authMethod: String = "",
+    val localAddress: String = "",
+    val remoteAddress: String = "",
+    val ipv4: List<String> = emptyList(),
+    val ipv6: List<String> = emptyList(),
+    val dns: List<String> = emptyList(),
+    val mtu: Int = 0,
+    val connectedSince: Long = 0L,
+)
+
+data class VpnAuthFormChoice(
+    val value: String = "",
+    val label: String = "",
+)
+
+data class VpnAuthFormField(
+    val submissionKey: String = "",
+    val name: String = "",
+    val label: String = "",
+    val kind: String = "",
+    val value: String = "",
+    val options: List<VpnAuthFormChoice> = emptyList(),
+)
+
+data class VpnAuthForm(
+    val fields: List<VpnAuthFormField> = emptyList(),
+)
+
+sealed class VpnBrowserMode {
+    data class Callback(val prefixes: List<String>) : VpnBrowserMode()
+    data class Cookie(
+        val finalURL: String,
+        val names: List<String>,
+        val earlyNames: List<String>,
+    ) : VpnBrowserMode()
+    data class Header(
+        val required: List<String>,
+        val alternatives: List<String>,
+    ) : VpnBrowserMode()
+    object Invalid : VpnBrowserMode()
+}
+
+data class VpnBrowserRequest(
+    val url: String = "",
+    val storageID: String = "",
+    val mode: VpnBrowserMode = VpnBrowserMode.Invalid,
+) {
+    val isValid: Boolean get() = url.isNotBlank() && mode !is VpnBrowserMode.Invalid
+}
+
+data class VpnBrowserHeader(
+    val name: String,
+    val values: List<String>,
+)
+
+data class VpnAuthChallenge(
+    val id: String = "",
+    val banner: String = "",
+    val message: String = "",
+    val error: String = "",
+    val form: VpnAuthForm? = null,
+    val browser: VpnBrowserRequest? = null,
+    val openURL: String = "",
+    val deadline: Long = 0L,
+    val username: String = "",
+)
+
+data class VpnEndpointStatus(
+    val endpointTag: String = "",
+    val endpointType: String = "",
+    val protocolName: String = "",
+    val state: String = "",
+    val stateText: String = "",
+    val error: String = "",
+    val lastError: String = "",
+    val tunnelInfo: VpnTunnelInfo? = null,
+    val authChallenge: VpnAuthChallenge? = null,
+)
+
 data class STUNTestProgressPayload(
     val phase: Int = 0,
     val externalAddr: String = "",
@@ -311,11 +396,11 @@ object DaemonProto {
     fun writeVarint(out: ByteArrayOutputStream, value: Long) {
         var v = value
         while (true) {
-            if ((v and 0x7F.inv()) == 0L) {
+            if ((v and 0x7FL.inv()) == 0L) {
                 out.write(v.toInt())
                 return
             } else {
-                out.write(((v and 0x7F) or 0x80).toInt())
+                out.write(((v and 0x7FL) or 0x80L).toInt())
                 v = v ushr 7
             }
         }
@@ -621,7 +706,7 @@ object DaemonProto {
         for (file in files) {
             val fOut = ByteArrayOutputStream()
             writeStringField(fOut, 1, file.name)
-            if (file.size > 0L) {
+            if (file.size != 0L) {
                 writeVarint(fOut, ((2 shl 3) or 0).toLong())
                 writeVarint(fOut, file.size)
             }
@@ -888,6 +973,323 @@ object DaemonProto {
 
     /** OpenVPNChallengeCancel { string endpointTag = 1; string challengeID = 2; } */
     fun buildOpenVPNChallengeCancel(endpointTag: String, challengeID: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** VPNStatusUpdate { repeated VPNEndpointStatus endpoints = 1; } */
+    fun parseVpnStatusUpdate(bytes: ByteArray): List<VpnEndpointStatus> {
+        val reader = ProtoWireReader(bytes)
+        val endpoints = mutableListOf<VpnEndpointStatus>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 1 && wire == 2) {
+                endpoints.add(parseVpnEndpointStatus(reader.readBytes()))
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return endpoints
+    }
+
+    fun parseVpnEndpointStatus(bytes: ByteArray): VpnEndpointStatus {
+        val reader = ProtoWireReader(bytes)
+        var endpointTag = ""
+        var endpointType = ""
+        var protocolName = ""
+        var state = ""
+        var stateText = ""
+        var error = ""
+        var lastError = ""
+        var tunnelInfo: VpnTunnelInfo? = null
+        var authChallenge: VpnAuthChallenge? = null
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) endpointTag = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) endpointType = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) protocolName = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) state = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) stateText = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 2) lastError = reader.readString() else reader.skip(wire)
+                8 -> if (wire == 2) tunnelInfo = parseVpnTunnelInfo(reader.readBytes()) else reader.skip(wire)
+                9 -> if (wire == 2) authChallenge = parseVpnAuthChallenge(reader.readBytes()) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnEndpointStatus(
+            endpointTag = endpointTag,
+            endpointType = endpointType,
+            protocolName = protocolName,
+            state = state,
+            stateText = stateText,
+            error = error,
+            lastError = lastError,
+            tunnelInfo = tunnelInfo,
+            authChallenge = authChallenge,
+        )
+    }
+
+    fun parseVpnTunnelInfo(bytes: ByteArray): VpnTunnelInfo {
+        val reader = ProtoWireReader(bytes)
+        var server = ""
+        var transport = ""
+        var network = ""
+        var flavor = ""
+        var cipher = ""
+        var authMethod = ""
+        var localAddress = ""
+        var remoteAddress = ""
+        val ipv4 = mutableListOf<String>()
+        val ipv6 = mutableListOf<String>()
+        val dns = mutableListOf<String>()
+        var mtu = 0
+        var connectedSince = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) server = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) transport = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) network = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) flavor = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) cipher = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) authMethod = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 2) localAddress = reader.readString() else reader.skip(wire)
+                8 -> if (wire == 2) remoteAddress = reader.readString() else reader.skip(wire)
+                9 -> if (wire == 2) ipv4.add(reader.readString()) else reader.skip(wire)
+                10 -> if (wire == 2) ipv6.add(reader.readString()) else reader.skip(wire)
+                11 -> if (wire == 2) dns.add(reader.readString()) else reader.skip(wire)
+                12 -> if (wire == 0) mtu = reader.readVarint().toInt() else reader.skip(wire)
+                13 -> if (wire == 0) connectedSince = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnTunnelInfo(
+            server = server,
+            transport = transport,
+            network = network,
+            flavor = flavor,
+            cipher = cipher,
+            authMethod = authMethod,
+            localAddress = localAddress,
+            remoteAddress = remoteAddress,
+            ipv4 = ipv4,
+            ipv6 = ipv6,
+            dns = dns,
+            mtu = mtu,
+            connectedSince = connectedSince,
+        )
+    }
+
+    fun parseVpnAuthChallenge(bytes: ByteArray): VpnAuthChallenge {
+        val reader = ProtoWireReader(bytes)
+        var id = ""
+        var banner = ""
+        var message = ""
+        var error = ""
+        var form: VpnAuthForm? = null
+        var browser: VpnBrowserRequest? = null
+        var openURL = ""
+        var deadline = 0L
+        var username = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) banner = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) message = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) form = parseVpnAuthForm(reader.readBytes()) else reader.skip(wire)
+                6 -> if (wire == 2) browser = parseVpnBrowserRequest(reader.readBytes()) else reader.skip(wire)
+                7 -> if (wire == 2) openURL = reader.readString() else reader.skip(wire)
+                8 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
+                9 -> if (wire == 2) username = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnAuthChallenge(id, banner, message, error, form, browser, openURL, deadline, username)
+    }
+
+    private fun parseVpnAuthForm(bytes: ByteArray): VpnAuthForm {
+        val reader = ProtoWireReader(bytes)
+        val fields = mutableListOf<VpnAuthFormField>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            if (tag == 1 && wire == 2) {
+                fields.add(parseVpnAuthFormField(reader.readBytes()))
+            } else {
+                reader.skip(wire)
+            }
+        }
+        return VpnAuthForm(fields)
+    }
+
+    private fun parseVpnAuthFormField(bytes: ByteArray): VpnAuthFormField {
+        val reader = ProtoWireReader(bytes)
+        var submissionKey = ""
+        var name = ""
+        var label = ""
+        var kind = ""
+        var value = ""
+        val options = mutableListOf<VpnAuthFormChoice>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) submissionKey = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) name = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) label = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) kind = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) value = reader.readString() else reader.skip(wire)
+                6 -> if (wire == 2) options.add(parseVpnAuthFormChoice(reader.readBytes())) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnAuthFormField(submissionKey, name, label, kind, value, options)
+    }
+
+    private fun parseVpnAuthFormChoice(bytes: ByteArray): VpnAuthFormChoice {
+        val reader = ProtoWireReader(bytes)
+        var value = ""
+        var label = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) value = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) label = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnAuthFormChoice(value, label)
+    }
+
+    fun parseVpnBrowserRequest(bytes: ByteArray): VpnBrowserRequest {
+        val reader = ProtoWireReader(bytes)
+        var url = ""
+        var storageID = ""
+        var mode: VpnBrowserMode = VpnBrowserMode.Invalid
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) url = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) storageID = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) {
+                    val prefixes = mutableListOf<String>()
+                    val r = ProtoWireReader(reader.readBytes())
+                    while (r.hasMore()) {
+                        val (t, w) = r.readTag() ?: break
+                        if (t == 1 && w == 2) prefixes.add(r.readString()) else r.skip(w)
+                    }
+                    mode = if (prefixes.any { it.isNotBlank() }) {
+                        VpnBrowserMode.Callback(prefixes.filter { it.isNotBlank() })
+                    } else {
+                        VpnBrowserMode.Invalid
+                    }
+                } else reader.skip(wire)
+                4 -> if (wire == 2) {
+                    var finalURL = ""
+                    val names = mutableListOf<String>()
+                    val earlyNames = mutableListOf<String>()
+                    val r = ProtoWireReader(reader.readBytes())
+                    while (r.hasMore()) {
+                        val (t, w) = r.readTag() ?: break
+                        when (t) {
+                            1 -> if (w == 2) finalURL = r.readString() else r.skip(w)
+                            2 -> if (w == 2) names.add(r.readString()) else r.skip(w)
+                            3 -> if (w == 2) earlyNames.add(r.readString()) else r.skip(w)
+                            else -> r.skip(w)
+                        }
+                    }
+                    // Allow empty finalURL for F5 SAML cookie completion (sing-box 6cb468d2a9)
+                    val cleanNames = names.filter { it.isNotBlank() }
+                    val cleanEarly = earlyNames.filter { it.isNotBlank() }
+                    mode = if (cleanNames.isNotEmpty() || cleanEarly.isNotEmpty()) {
+                        VpnBrowserMode.Cookie(finalURL, cleanNames, cleanEarly)
+                    } else {
+                        VpnBrowserMode.Invalid
+                    }
+                } else reader.skip(wire)
+                5 -> if (wire == 2) {
+                    val required = mutableListOf<String>()
+                    val alternatives = mutableListOf<String>()
+                    val r = ProtoWireReader(reader.readBytes())
+                    while (r.hasMore()) {
+                        val (t, w) = r.readTag() ?: break
+                        when (t) {
+                            1 -> if (w == 2) required.add(r.readString()) else r.skip(w)
+                            2 -> if (w == 2) alternatives.add(r.readString()) else r.skip(w)
+                            else -> r.skip(w)
+                        }
+                    }
+                    val cleanReq = required.filter { it.isNotBlank() }
+                    val cleanAlt = alternatives.filter { it.isNotBlank() }
+                    mode = if (cleanReq.isNotEmpty() || cleanAlt.isNotEmpty()) {
+                        VpnBrowserMode.Header(cleanReq, cleanAlt)
+                    } else {
+                        VpnBrowserMode.Invalid
+                    }
+                } else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnBrowserRequest(url = url, storageID = storageID, mode = mode)
+    }
+
+    /** VPNAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; VPNAuthFormResponse form = 3; } */
+    fun buildVpnFormResponseSubmission(
+        endpointTag: String,
+        challengeID: String,
+        values: Map<String, String>,
+    ): ByteArray {
+        val formOut = ByteArrayOutputStream()
+        for ((k, v) in values) {
+            val entryOut = ByteArrayOutputStream()
+            writeStringField(entryOut, 1, k)
+            writeStringField(entryOut, 2, v)
+            writeBytesField(formOut, 1, entryOut.toByteArray())
+        }
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeBytesField(out, 3, formOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** VPNAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; VPNBrowserResult browser = 4; } */
+    fun buildVpnBrowserResponseSubmission(
+        endpointTag: String,
+        challengeID: String,
+        finalURL: String,
+        cookies: List<Pair<String, String>> = emptyList(),
+        headers: List<VpnBrowserHeader> = emptyList(),
+    ): ByteArray {
+        val browserOut = ByteArrayOutputStream()
+        writeStringField(browserOut, 1, finalURL)
+        for ((name, value) in cookies) {
+            val cOut = ByteArrayOutputStream()
+            writeStringField(cOut, 1, name)
+            writeStringField(cOut, 2, value)
+            writeBytesField(browserOut, 2, cOut.toByteArray())
+        }
+        for (hdr in headers) {
+            val hOut = ByteArrayOutputStream()
+            writeStringField(hOut, 1, hdr.name)
+            for (v in hdr.values) {
+                writeStringField(hOut, 2, v)
+            }
+            writeBytesField(browserOut, 3, hOut.toByteArray())
+        }
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeBytesField(out, 4, browserOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** VPNAuthChallengeCancel { string endpointTag = 1; string challengeID = 2; } */
+    fun buildVpnAuthChallengeCancel(endpointTag: String, challengeID: String): ByteArray {
         val out = ByteArrayOutputStream()
         writeStringField(out, 1, endpointTag)
         writeStringField(out, 2, challengeID)

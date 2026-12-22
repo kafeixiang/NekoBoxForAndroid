@@ -47,7 +47,7 @@ public class MieruBean extends AbstractBean {
         if (password == null) password = "";
         if (mtu == null) mtu = 1400;
         if (serverPorts == null) serverPorts = "";
-        if (multiplexing == null) multiplexing = "MULTIPLEXING_LOW";
+        if (multiplexing == null) multiplexing = "MULTIPLEXING_DEFAULT";
         if (trafficPattern == null) trafficPattern = "";
         if (handshakeMode == null) handshakeMode = "";
     }
@@ -85,7 +85,7 @@ public class MieruBean extends AbstractBean {
             handshakeMode = input.readString();
         } else {
             serverPorts = "";
-            multiplexing = "MULTIPLEXING_LOW";
+            multiplexing = "MULTIPLEXING_DEFAULT";
             trafficPattern = "";
             handshakeMode = "";
         }

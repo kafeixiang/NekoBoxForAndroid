@@ -278,6 +278,7 @@ object DashboardDaemonClient {
     val proxyDelayCache = ConcurrentHashMap<String, Int>()
 
     val tailscaleEndpoints = MutableStateFlow<List<TailscaleEndpointStatus>>(emptyList())
+    val vpnEndpoints = MutableStateFlow<List<VpnEndpointStatus>>(emptyList())
     val openConnectEndpoints = MutableStateFlow<List<OpenConnectEndpointStatus>>(emptyList())
     val openVPNEndpoints = MutableStateFlow<List<OpenVPNEndpointStatus>>(emptyList())
     val liveUploadSpeed = MutableStateFlow(0L)
@@ -310,6 +311,7 @@ object DashboardDaemonClient {
     private var activePollingScope: CoroutineScope? = null
     private val clientScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var tailscaleCall: Call? = null
+    private var vpnCall: Call? = null
     private var openConnectCall: Call? = null
     private var openVPNCall: Call? = null
     private var clashModeCall: Call? = null
@@ -363,6 +365,7 @@ object DashboardDaemonClient {
         pollJob = null
         listOf(
             tailscaleCall,
+            vpnCall,
             openConnectCall,
             openVPNCall,
             clashModeCall,
@@ -376,6 +379,7 @@ object DashboardDaemonClient {
             } catch (_: Exception) {}
         }
         tailscaleCall = null
+        vpnCall = null
         openConnectCall = null
         openVPNCall = null
         clashModeCall = null
@@ -389,6 +393,12 @@ object DashboardDaemonClient {
         tailscaleEndpoints.value = emptyList()
         runCatching {
             io.nekohasekai.sagernet.bg.TailscaleNotificationWatcher.clearAll(
+                io.nekohasekai.sagernet.SagerNet.application
+            )
+        }
+        vpnEndpoints.value = emptyList()
+        runCatching {
+            io.nekohasekai.sagernet.bg.VpnAuthNotificationWatcher.clearAll(
                 io.nekohasekai.sagernet.SagerNet.application
             )
         }
@@ -439,8 +449,7 @@ object DashboardDaemonClient {
         }
         pollJob = scope.launch(Dispatchers.IO) {
             launch { subscribeTailscaleLoop() }
-            launch { subscribeOpenConnectLoop() }
-            launch { subscribeOpenVPNLoop() }
+            launch { subscribeVpnStatusLoop() }
             launch { subscribeStatusLoop() }
             launch { subscribeConnectionsLoop() }
             launch { subscribeGroupsLoop() }
@@ -529,6 +538,27 @@ object DashboardDaemonClient {
                     }
                 } catch (e: Exception) {
                     Logs.w("Failed to parse tailscale status: ${e.message}")
+                }
+            },
+        )
+    }
+
+    private suspend fun subscribeVpnStatusLoop() {
+        streamGrpcWebLoop(
+            methodPath = "daemon.StartedService/SubscribeVPNStatus",
+            assignCall = { vpnCall = it },
+            onDataFrame = { buffer ->
+                try {
+                    val endpoints = DaemonProto.parseVpnStatusUpdate(buffer)
+                    vpnEndpoints.value = endpoints
+                    runCatching {
+                        io.nekohasekai.sagernet.bg.VpnAuthNotificationWatcher.onEndpointsUpdated(
+                            io.nekohasekai.sagernet.SagerNet.application,
+                            endpoints,
+                        )
+                    }
+                } catch (e: Exception) {
+                    Logs.w("Failed to parse VPN status: ${e.message}")
                 }
             },
         )
@@ -1808,6 +1838,32 @@ object DashboardDaemonClient {
         }
     }
 
+    suspend fun submitVpnFormResponse(
+        tag: String,
+        challengeId: String,
+        values: Map<String, String>,
+    ): Boolean = postGrpcWebUnary(
+        "daemon.StartedService/SubmitVPNAuthResponse",
+        DaemonProto.buildVpnFormResponseSubmission(tag, challengeId, values),
+    )
+
+    suspend fun submitVpnBrowserResponse(
+        tag: String,
+        challengeId: String,
+        finalUrl: String,
+        cookies: List<Pair<String, String>> = emptyList(),
+        headers: List<VpnBrowserHeader> = emptyList(),
+    ): Boolean = postGrpcWebUnary(
+        "daemon.StartedService/SubmitVPNAuthResponse",
+        DaemonProto.buildVpnBrowserResponseSubmission(tag, challengeId, finalUrl, cookies, headers),
+    )
+
+    suspend fun cancelVpnAuthChallenge(tag: String, challengeId: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/CancelVPNAuthChallenge",
+            DaemonProto.buildVpnAuthChallengeCancel(tag, challengeId),
+        )
+
     suspend fun submitOpenConnectFormResponse(
         tag: String,
         challengeId: String,
@@ -1922,7 +1978,7 @@ object DashboardDaemonClient {
                     ),
                 )
                 sink.flush()
-                val buf = ByteArray(64 * 1024)
+                val buf = ByteArray(16 * 1024 - 64)
                 for ((_, openStream) in files) {
                     openStream().use { input ->
                         while (true) {

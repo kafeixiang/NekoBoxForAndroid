@@ -180,7 +180,7 @@ func TestWireGuardLiveE2E(t *testing.T) {
 			Options: &option.DirectOutboundOptions{},
 		}},
 		Route: &option.RouteOptions{
-			Final: "direct",
+			Final: option.OutboundReference{Tag: "direct"},
 		},
 	}
 
@@ -258,13 +258,13 @@ func TestWireGuardLiveE2E(t *testing.T) {
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "wg-client",
+								Outbound: option.OutboundReference{Tag: "wg-client"},
 							},
 						},
 					},
 				},
 			},
-			Final: "wg-client",
+			Final: option.OutboundReference{Tag: "wg-client"},
 		},
 	}
 

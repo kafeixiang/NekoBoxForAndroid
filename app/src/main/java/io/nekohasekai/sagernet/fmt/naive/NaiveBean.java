@@ -26,6 +26,7 @@ public class NaiveBean extends AbstractBean {
     // sing-box socks
     public Boolean sUoT;
     public String quicCongestionControl;
+    public String connectionRotationInterval;
 
     @Override
     public void initializeDefaultValues() {
@@ -40,11 +41,12 @@ public class NaiveBean extends AbstractBean {
         if (insecureConcurrency == null) insecureConcurrency = 0;
         if (sUoT == null) sUoT = false;
         if (quicCongestionControl == null) quicCongestionControl = "";
+        if (connectionRotationInterval == null) connectionRotationInterval = "";
     }
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(4);
+        output.writeInt(5);
         super.serialize(output);
         output.writeString(proto);
         output.writeString(username);
@@ -56,6 +58,7 @@ public class NaiveBean extends AbstractBean {
         output.writeInt(insecureConcurrency != null ? insecureConcurrency : 0);
         output.writeBoolean(sUoT != null ? sUoT : false);
         output.writeString(quicCongestionControl);
+        output.writeString(connectionRotationInterval == null ? "" : connectionRotationInterval);
     }
 
     @Override
@@ -80,6 +83,11 @@ public class NaiveBean extends AbstractBean {
             quicCongestionControl = input.readString();
         } else {
             quicCongestionControl = "";
+        }
+        if (version >= 5) {
+            connectionRotationInterval = input.readString();
+        } else {
+            connectionRotationInterval = "";
         }
     }
 

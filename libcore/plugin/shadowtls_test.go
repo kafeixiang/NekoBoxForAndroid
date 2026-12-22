@@ -252,7 +252,7 @@ func TestShadowsocksWithShadowTLS_LiveE2E(t *testing.T) {
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "direct",
+								Outbound: option.OutboundReference{Tag: "direct"},
 							},
 						},
 					},
@@ -309,7 +309,7 @@ func TestShadowsocksWithShadowTLS_LiveE2E(t *testing.T) {
 						Version: 2,
 					},
 					DialerOptions: option.DialerOptions{
-						Detour: "stls-out",
+						Detour: option.OutboundReference{Tag: "stls-out"},
 					},
 				},
 			},
@@ -347,7 +347,7 @@ func TestShadowsocksWithShadowTLS_LiveE2E(t *testing.T) {
 						RuleAction: option.RuleAction{
 							Action: C.RuleActionTypeRoute,
 							RouteOptions: option.RouteActionOptions{
-								Outbound: "ss-out",
+								Outbound: option.OutboundReference{Tag: "ss-out"},
 							},
 						},
 					},

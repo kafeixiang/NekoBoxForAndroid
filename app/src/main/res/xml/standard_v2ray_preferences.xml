@@ -28,6 +28,25 @@
             app:icon="@drawable/ic_settings_password"
             app:key="password"
             app:title="@string/password_opt" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue="0"
+            app:entries="@array/http_version_entry"
+            app:entryValues="@array/http_version_value"
+            app:icon="@drawable/ic_baseline_compare_arrows_24"
+            app:key="httpVersion"
+            app:title="@string/http_version"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:defaultValue="false"
+            app:icon="@drawable/baseline_flight_takeoff_24"
+            app:key="disableVersionFallback"
+            app:title="@string/http_disable_version_fallback" />
+        <EditTextPreference
+            app:dialogMessage="@string/connection_rotation_interval_hint"
+            app:icon="@drawable/ic_baseline_timelapse_24"
+            app:key="connectionRotationInterval"
+            app:title="@string/connection_rotation_interval"
+            app:useSimpleSummaryProvider="true" />
         <EditTextPreference
             app:dialogLayout="@layout/layout_password_dialog"
             app:icon="@drawable/ic_baseline_person_24"
@@ -290,6 +309,20 @@
             app:icon="@drawable/ic_baseline_tune_24"
             app:key="tlsSpoofMethod"
             app:title="@string/tls_spoof_method"
+            app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/tls_fragment_method_entries"
+            app:entryValues="@array/tls_fragment_method_values"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="tlsFragment"
+            app:title="@string/tls_fragment"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogMessage="@string/route_tls_fragment_fallback_delay_hint"
+            app:icon="@drawable/ic_baseline_timelapse_24"
+            app:key="tlsFragmentFallbackDelay"
+            app:title="@string/route_tls_fragment_fallback_delay"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 

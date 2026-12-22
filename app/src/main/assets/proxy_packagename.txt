@@ -290,6 +290,7 @@ jp.naver.line.android
 com.xmflsct.app.tooot
 com.forem.android
 app.revanced.android.youtube
+app.revanced.android.gms
 app.rvx.android.youtube
 app.rvx.android.apps.youtube.music
 com.mgoogle.android.gms
