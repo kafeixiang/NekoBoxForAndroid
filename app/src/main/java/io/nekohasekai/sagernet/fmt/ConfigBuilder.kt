@@ -1345,7 +1345,10 @@ internal fun isLocalTcpPortAvailable(port: Int, bindHost: String = "127.0.0.1"):
     if (port !in 1..65535) return false
     return try {
         java.net.ServerSocket().use { socket ->
-            socket.reuseAddress = false
+            // Match Go net.Listen (SO_REUSEADDR=1): still fails with EADDRINUSE if another
+            // active LISTEN socket holds the port, without falsely rejecting TIME_WAIT sockets
+            // left behind right after switching profiles or restarting VPN.
+            socket.reuseAddress = true
             socket.bind(java.net.InetSocketAddress(bindHost, port))
             true
         }
