@@ -20,6 +20,7 @@ import io.nekohasekai.sagernet.fmt.snell.parseSnell
 import io.nekohasekai.sagernet.fmt.socks.parseSOCKS
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailcat
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailscale
+import io.nekohasekai.sagernet.fmt.netbird.parseNetBird
 import io.nekohasekai.sagernet.fmt.tor.parseTor
 import io.nekohasekai.sagernet.fmt.trojan.parseTrojan
 import io.nekohasekai.sagernet.fmt.tuic.parseTuic
@@ -301,6 +302,13 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
             Logs.d("Try parse Tailscale link: $this")
             runCatching {
                 entities.add(parseTailscale(this))
+            }.onFailure {
+                Logs.w(it)
+            }
+        } else if (startsWith("netbird://")) {
+            Logs.d("Try parse NetBird link: $this")
+            runCatching {
+                entities.add(parseNetBird(this))
             }.onFailure {
                 Logs.w(it)
             }

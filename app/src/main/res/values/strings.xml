@@ -1231,4 +1231,19 @@
     <string name="vpn_auth_header_value_hint">Header value</string>
     <string name="vpn_auth_submit">Submit</string>
     <string name="vpn_auth_cancel">Cancel Auth</string>
+
+    <!-- NetBird & VPN Device Code Auth -->
+    <string name="action_netbird" translatable="false">NetBird</string>
+    <string name="netbird_setup_key">Setup Key</string>
+    <string name="netbird_pre_shared_key">Pre-Shared Key</string>
+    <string name="netbird_management_url">Management URL</string>
+    <string name="netbird_post_quantum">Post-Quantum Cryptography</string>
+    <string name="netbird_extra_dns_labels">Extra DNS Labels</string>
+    <string name="netbird_udp_timeout">UDP Timeout</string>
+    <string name="netbird_accept_default_resolvers">Accept Default Resolvers</string>
+    <string name="netbird_accept_search_domain">Accept Search Domain</string>
+    <string name="vpn_auth_request_device_code">Use Device Code</string>
+    <string name="vpn_auth_device_code_label">Device Code</string>
+    <string name="vpn_auth_copy_device_code">Copy Device Code</string>
+    <string name="vpn_auth_open_local_url">Open Local Auth URL</string>
 </resources>

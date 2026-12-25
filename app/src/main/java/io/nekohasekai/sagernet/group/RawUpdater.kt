@@ -19,6 +19,7 @@ import io.nekohasekai.sagernet.fmt.shadowsocksr.parseShadowsocksR
 import io.nekohasekai.sagernet.fmt.snell.parseClashSnell
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean
 import io.nekohasekai.sagernet.fmt.sstp.parseSSTPEndpoint
+import io.nekohasekai.sagernet.fmt.netbird.parseNetBirdEndpoint
 import io.nekohasekai.sagernet.fmt.tailscale.parseTailcatOutbound
 import io.nekohasekai.sagernet.fmt.tor.parseTorOutbound
 import io.nekohasekai.sagernet.fmt.trojan.TrojanBean
@@ -1270,6 +1271,7 @@ object RawUpdater : GroupUpdater() {
                 "openvpn-client", "openvpn" -> parseOpenVPNEndpoint(jsonObjectToMap(it))
                 "ikev2-client", "ikev2" -> parseIKEv2Endpoint(jsonObjectToMap(it))
                 "sstp-client", "sstp" -> parseSSTPEndpoint(jsonObjectToMap(it))
+                "netbird" -> parseNetBirdEndpoint(jsonObjectToMap(it))
                 "masque-client", "masque" -> parseMASQUEEndpoint(jsonObjectToMap(it))
                 "tailcat" -> parseTailcatOutbound(jsonObjectToMap(it))
                 "tor" -> parseTorOutbound(jsonObjectToMap(it))

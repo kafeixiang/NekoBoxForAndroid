@@ -132,7 +132,9 @@ fun buildSingBoxOutboundWireguardBean(bean: WireGuardBean): SingBoxOptions.Outbo
             pre_shared_key = bean.peerPreSharedKey.trim()
         }
         val customAllowedIps = (bean.allowedIps ?: "").listByLineOrComma().filter { it.isNotBlank() }
-        allowed_ips = if (customAllowedIps.isNotEmpty()) customAllowedIps.toMutableList() else mutableListOf("0.0.0.0/0", "::/0")
+        if (customAllowedIps.isNotEmpty()) {
+            allowed_ips = customAllowedIps.toMutableList()
+        }
         if (!bean.reserved.isNullOrBlank()) {
             val list = genReserved(bean.reserved)
             if (list.isNotEmpty()) {

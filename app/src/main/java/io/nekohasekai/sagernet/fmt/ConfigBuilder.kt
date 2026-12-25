@@ -24,6 +24,8 @@ import io.nekohasekai.sagernet.fmt.ssh.SSHBean
 import io.nekohasekai.sagernet.fmt.ssh.buildSingBoxOutboundSSHBean
 import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
 import io.nekohasekai.sagernet.fmt.sstp.buildSingBoxEndpointSSTPBean
+import io.nekohasekai.sagernet.fmt.netbird.NetBirdBean
+import io.nekohasekai.sagernet.fmt.netbird.buildSingBoxEndpointNetBirdBean
 import io.nekohasekai.sagernet.fmt.tuic.TuicBean
 import io.nekohasekai.sagernet.fmt.tuic.buildSingBoxOutboundTuicBean
 import io.nekohasekai.sagernet.fmt.juicity.JuicityBean
@@ -376,6 +378,7 @@ fun buildConfig(
         }
 
         val vpnWithPushDNS = mutableMapOf<String, String>() // endpointTag:dnsType
+        val netbirdDnsOptions = mutableMapOf<String, Pair<Boolean, Boolean>>() // endpointTag -> (acceptDefaultResolvers, acceptSearchDomain)
 
         // returns outbound tag
         fun buildChain(
@@ -571,6 +574,12 @@ fun buildConfig(
                         is SSTPBean -> {
                             vpnWithPushDNS[tagOut] = "sstp"
                             buildSingBoxEndpointSSTPBean(bean)
+                        }
+
+                        is NetBirdBean -> {
+                            vpnWithPushDNS[tagOut] = "netbird"
+                            netbirdDnsOptions[tagOut] = (bean.acceptDefaultResolvers == true) to (bean.acceptSearchDomain == true)
+                            buildSingBoxEndpointNetBirdBean(bean)
                         }
 
                         is TailscaleBean -> {
@@ -1072,6 +1081,12 @@ fun buildConfig(
                     type = dnsType
                     tag = dnsTag
                     endpoint = endpointTag
+                    if (dnsType == "netbird") {
+                        netbirdDnsOptions[endpointTag]?.let { (acceptDefault, acceptSearch) ->
+                            if (acceptDefault) accept_default_resolvers = true
+                            if (acceptSearch) accept_search_domain = true
+                        }
+                    }
                 })
                 dns.rules.add(0, DNSRule_DefaultOptions().apply {
                     preferred_by = listOf(dnsTag)
@@ -1153,7 +1168,7 @@ fun buildConfig(
             }
         }
 
-        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "ikev2-client", "sstp-client", "tailscale")
+        val endpointTypes = arrayOf("wireguard", "masque-client", "openvpn-client", "openconnect", "ikev2-client", "sstp-client", "tailscale", "netbird")
         val (epList, obList) = outbounds.partition {
             it is SingBoxOptions.Endpoint ||
             endpointTypes.contains((it as? Outbound)?.type) ||

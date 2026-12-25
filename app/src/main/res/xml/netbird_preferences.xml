@@ -1,0 +1,78 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <EditTextPreference
+        app:icon="@drawable/ic_social_emoji_symbols"
+        app:key="name"
+        app:title="@string/profile_name"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory app:title="@string/proxy_cat">
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="setupKey"
+            app:title="@string/netbird_setup_key" />
+        <EditTextPreference
+            app:icon="@drawable/ic_hardware_router"
+            app:key="managementURL"
+            app:title="@string/netbird_management_url"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_hardware_router"
+            app:key="hostname"
+            app:title="@string/tailscale_hostname"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_folder_open_24"
+            app:key="stateDirectory"
+            app:title="@string/tailscale_state_directory"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:dialogLayout="@layout/layout_password_dialog"
+            app:icon="@drawable/ic_settings_password"
+            app:key="preSharedKey"
+            app:title="@string/netbird_pre_shared_key" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/ikev2_post_quantum_entry"
+            app:entryValues="@array/ikev2_post_quantum_value"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="postQuantum"
+            app:title="@string/netbird_post_quantum"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_hardware_router"
+            app:key="exitNode"
+            app:title="@string/tailscale_exit_node"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_view_list_24"
+            app:key="extraDNSLabels"
+            app:title="@string/netbird_extra_dns_labels"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_maps_directions_boat"
+            app:key="listenPort"
+            app:title="@string/tailscale_listen_port"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_public_24"
+            app:key="mtu"
+            app:title="@string/mtu"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            app:icon="@drawable/ic_baseline_timelapse_24"
+            app:key="udpTimeout"
+            app:title="@string/netbird_udp_timeout"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_public_24"
+            app:key="acceptDefaultResolvers"
+            app:title="@string/netbird_accept_default_resolvers" />
+        <SwitchPreference
+            app:icon="@drawable/ic_baseline_public_24"
+            app:key="acceptSearchDomain"
+            app:title="@string/netbird_accept_search_domain" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

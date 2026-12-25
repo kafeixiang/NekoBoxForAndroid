@@ -135,6 +135,53 @@ object VpnAuthDialogs {
             })
         }
 
+        if (challenge.localURL.isNotBlank()) {
+            container.addView(MaterialButton(context).apply {
+                text = context.getString(R.string.vpn_auth_open_local_url)
+                setOnClickListener {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(challenge.localURL)))
+                    }
+                }
+            })
+        }
+
+        challenge.deviceCode?.let { dc ->
+            if (dc.userCode.isNotBlank()) {
+                container.addView(TextView(context).apply {
+                    text = "${context.getString(R.string.vpn_auth_device_code_label)}: ${dc.userCode}"
+                    textSize = 15f
+                    setPadding(0, pad / 3, 0, pad / 4)
+                })
+                container.addView(MaterialButton(context).apply {
+                    text = context.getString(R.string.vpn_auth_copy_device_code)
+                    setOnClickListener {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("device_code", dc.userCode))
+                    }
+                })
+            }
+            if (dc.url.isNotBlank()) {
+                container.addView(MaterialButton(context).apply {
+                    text = context.getString(R.string.tailscale_open_auth_url)
+                    setOnClickListener {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dc.url)))
+                        }
+                    }
+                })
+            }
+        } ?: if (challenge.supportsDeviceCode) {
+            container.addView(MaterialButton(context).apply {
+                text = context.getString(R.string.vpn_auth_request_device_code)
+                setOnClickListener {
+                    scope.launch {
+                        DashboardDaemonClient.requestVpnDeviceCode(endpointTag, challenge.id)
+                    }
+                }
+            })
+        } else Unit
+
         val fieldReaders = linkedMapOf<String, () -> String>()
         challenge.form?.fields?.forEach { field ->
             val key = field.submissionKey.ifEmpty { field.name }

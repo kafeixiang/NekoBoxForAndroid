@@ -29,6 +29,7 @@ import io.nekohasekai.sagernet.fmt.snell.SnellBean;
 import io.nekohasekai.sagernet.fmt.socks.SOCKSBean;
 import io.nekohasekai.sagernet.fmt.ssh.SSHBean;
 import io.nekohasekai.sagernet.fmt.sstp.SSTPBean;
+import io.nekohasekai.sagernet.fmt.netbird.NetBirdBean;
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean;
 import io.nekohasekai.sagernet.fmt.tailscale.TailcatBean;
 import io.nekohasekai.sagernet.fmt.tor.TorBean;
@@ -252,6 +253,12 @@ public class KryoConverters {
     public static SSTPBean sstpDeserialize(byte[] bytes) {
         if (JavaUtil.isEmpty(bytes)) return null;
         return deserialize(new SSTPBean(), bytes);
+    }
+
+    @TypeConverter
+    public static NetBirdBean netbirdDeserialize(byte[] bytes) {
+        if (JavaUtil.isEmpty(bytes)) return null;
+        return deserialize(new NetBirdBean(), bytes);
     }
 
     @TypeConverter

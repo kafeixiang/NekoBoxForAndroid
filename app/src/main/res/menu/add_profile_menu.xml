@@ -98,6 +98,9 @@
                         android:id="@+id/action_new_sstp"
                         android:title="@string/action_sstp" />
                     <item
+                        android:id="@+id/action_new_netbird"
+                        android:title="@string/action_netbird" />
+                    <item
                         android:id="@+id/action_new_tailscale"
                         android:title="@string/action_tailscale" />
                     <item

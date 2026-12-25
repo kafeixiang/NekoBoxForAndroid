@@ -4291,7 +4291,7 @@ public class SingBoxOptions {
 
         public String http2_connect_mode;
 
-        public Boolean capsule_include_context_id;
+        public Boolean disable_capsule_context_id;
 
         public List<String> address;
 
@@ -4421,6 +4421,45 @@ public class SingBoxOptions {
         public Integer listen_port;
         public String taildrop_directory;
         public TailscaleSSHServerOptions ssh_server;
+        public Boolean on_demand;
+    }
+
+    public static class Endpoint_NetBirdOptions extends Endpoint {
+        public String detour;
+        public String bind_interface;
+        public String inet4_bind_address;
+        public String inet6_bind_address;
+        public Boolean bind_address_no_port;
+        public String protect_path;
+        public Integer routing_mark;
+        public Boolean reuse_addr;
+        public String netns;
+        public String connect_timeout;
+        public Boolean tcp_fast_open;
+        public Boolean tcp_multi_path;
+        public Boolean disable_tcp_keep_alive;
+        public String tcp_keep_alive;
+        public String tcp_keep_alive_interval;
+        public Boolean udp_fragment;
+        public String network_strategy;
+        public List<String> network_type;
+        public List<String> fallback_network_type;
+        public String fallback_delay;
+        public Boolean system;
+        public String name;
+        public Integer mtu;
+        public String state_directory;
+        public String management_url;
+        public String setup_key;
+        public String hostname;
+        public List<String> extra_dns_labels;
+        public String pre_shared_key;
+        public String post_quantum;
+        public Integer listen_port;
+        public String exit_node;
+        public Map<String, Object> relay_dialer;
+        public Map<String, Object> wireguard_dialer;
+        public String udp_timeout;
         public Boolean on_demand;
     }
 
@@ -5081,12 +5120,10 @@ public class SingBoxOptions {
     }
 
     public static class TailcatDERPServer extends SingBoxOption {
-        public String host;
-        public String ipv4;
-        public String ipv6;
-        public Integer derp_port;
+        public String server;
+        public Integer server_port;
         public Integer stun_port;
-        public String cert_name;
+        public OutboundTLSOptions tls;
     }
 
     public static class Outbound_TailcatOptions extends Outbound {

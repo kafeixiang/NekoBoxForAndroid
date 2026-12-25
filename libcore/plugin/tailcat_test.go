@@ -10,7 +10,6 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/hex"
 	"encoding/pem"
 	"fmt"
 	"io"
@@ -106,20 +105,21 @@ func TestTailcatLiveE2E(t *testing.T) {
 
 	certPath, keyPath, certDer := generateTailcatSelfSignedCert(t, "localhost")
 	certHash := sha256.Sum256(certDer)
-	certName := "sha256-raw:" + hex.EncodeToString(certHash[:])
 
 	serverKey := tailscale.NewTailcatPrivateKey()
 	clientKey := tailscale.NewTailcatPrivateKey()
 	var presharedKey [32]byte
 	_, _ = rand.Read(presharedKey[:])
 
-	derpServers := []option.TailcatDERPServer{{
-		Host:     "localhost",
-		IPv4:     loopback.String(),
-		IPv6:     "none",
-		DERPPort: uint16(derpPort),
+	derpServers := []option.DERPServerOptions{{
+		ServerOptions: option.ServerOptions{
+			Server:     loopback.String(),
+			ServerPort: uint16(derpPort),
+		},
 		STUNPort: uint16(stunPort),
-		CertName: certName,
+		OutboundTLSOptionsContainer: option.OutboundTLSOptionsContainer{
+			TLS: &option.OutboundTLSOptions{CertificateSHA256: [][]byte{certHash[:]}},
+		},
 	}}
 
 	// 1. Setup local backend HTTP server for testing TCP

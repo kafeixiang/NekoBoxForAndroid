@@ -29,6 +29,8 @@ import io.nekohasekai.sagernet.fmt.direct.DirectBean
 import io.nekohasekai.sagernet.fmt.direct.toUri
 import io.nekohasekai.sagernet.fmt.ikev2.IKEv2Bean
 import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
+import io.nekohasekai.sagernet.fmt.netbird.NetBirdBean
+import io.nekohasekai.sagernet.fmt.netbird.toUri
 import io.nekohasekai.sagernet.fmt.masque.MASQUEBean
 import io.nekohasekai.sagernet.fmt.masque.toUri
 import io.nekohasekai.sagernet.fmt.openconnect.toUri
@@ -116,6 +118,7 @@ data class ProxyEntity(
     var openconnectBean: OpenConnectBean? = null,
     var ikev2Bean: IKEv2Bean? = null,
     var sstpBean: SSTPBean? = null,
+    var netbirdBean: NetBirdBean? = null,
     var tailscaleBean: TailscaleBean? = null,
     var tailcatBean: TailcatBean? = null,
     var torBean: TorBean? = null,
@@ -153,6 +156,7 @@ data class ProxyEntity(
         const val TYPE_PROXY_SET = 34
         const val TYPE_IKEV2 = 35
         const val TYPE_SSTP = 36
+        const val TYPE_NETBIRD = 37
 
         const val TYPE_CONFIG = 998
         const val TYPE_NEKO = 999
@@ -250,6 +254,7 @@ data class ProxyEntity(
             TYPE_OPENCONNECT -> openconnectBean = KryoConverters.openconnectDeserialize(byteArray)
             TYPE_IKEV2 -> ikev2Bean = KryoConverters.ikev2Deserialize(byteArray)
             TYPE_SSTP -> sstpBean = KryoConverters.sstpDeserialize(byteArray)
+            TYPE_NETBIRD -> netbirdBean = KryoConverters.netbirdDeserialize(byteArray)
             TYPE_TAILSCALE -> tailscaleBean = KryoConverters.tailscaleDeserialize(byteArray)
             TYPE_TOR -> torBean = KryoConverters.torDeserialize(byteArray)
             TYPE_TRUST_TUNNEL -> trustTunnelBean = KryoConverters.trustTunnelDeserialize(byteArray)
@@ -287,6 +292,7 @@ data class ProxyEntity(
         TYPE_OPENCONNECT -> "OpenConnect"
         TYPE_IKEV2 -> "IKEv2"
         TYPE_SSTP -> "SSTP"
+        TYPE_NETBIRD -> "NetBird"
         TYPE_TAILSCALE -> "Tailscale"
         TYPE_TOR -> "Tor"
         TYPE_TRUST_TUNNEL -> "TrustTunnel"
@@ -359,6 +365,10 @@ data class ProxyEntity(
         TYPE_SSTP -> joinTypeParts(
             "SSTP",
             if (sstpBean?.mppe == true) "MPPE" else null,
+        )
+        TYPE_NETBIRD -> joinTypeParts(
+            "NetBird",
+            netbirdBean?.postQuantum?.takeIf { it.isNotBlank() }?.let { "PQ" },
         )
         TYPE_IKEV2 -> joinTypeParts(
             "IKEv2",
@@ -532,6 +542,7 @@ data class ProxyEntity(
             TYPE_OPENCONNECT -> openconnectBean
             TYPE_IKEV2 -> ikev2Bean
             TYPE_SSTP -> sstpBean
+            TYPE_NETBIRD -> netbirdBean
             TYPE_TAILSCALE -> tailscaleBean
             TYPE_TOR -> torBean
             TYPE_TRUST_TUNNEL -> trustTunnelBean
@@ -585,6 +596,7 @@ data class ProxyEntity(
             is MASQUEBean -> toUri()
             is OpenConnectBean -> toUri()
             is TailscaleBean -> toUri()
+            is NetBirdBean -> toUri()
             is TailcatBean -> toUri()
             is TorBean -> toUri()
             is WireGuardBean -> toUri()
@@ -759,6 +771,7 @@ data class ProxyEntity(
         openconnectBean = null
         ikev2Bean = null
         sstpBean = null
+        netbirdBean = null
         tailscaleBean = null
         tailcatBean = null
         torBean = null
@@ -912,6 +925,11 @@ data class ProxyEntity(
                 sstpBean = bean
             }
 
+            is NetBirdBean -> {
+                type = TYPE_NETBIRD
+                netbirdBean = bean
+            }
+
             is TailscaleBean -> {
                 type = TYPE_TAILSCALE
                 tailscaleBean = bean
@@ -961,6 +979,7 @@ data class ProxyEntity(
                 TYPE_OPENCONNECT -> OpenConnectSettingsActivity::class.java
                 TYPE_IKEV2 -> IKEv2SettingsActivity::class.java
                 TYPE_SSTP -> SSTPSettingsActivity::class.java
+                TYPE_NETBIRD -> NetBirdSettingsActivity::class.java
                 TYPE_TAILSCALE -> TailscaleSettingsActivity::class.java
                 TYPE_TOR -> TorSettingsActivity::class.java
                 TYPE_TRUST_TUNNEL -> TrustTunnelSettingsActivity::class.java

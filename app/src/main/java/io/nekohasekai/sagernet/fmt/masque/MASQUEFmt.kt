@@ -46,6 +46,9 @@ fun parseMASQUE(url: String): MASQUEBean {
         (link.queryParameter("http2_connect_mode") ?: link.queryParameter("http2ConnectMode"))?.let {
             if (it == MASQUE_HTTP2_CONNECT_MODE_PLAIN) warp = true
         }
+        (link.queryParameter("disable_capsule_context_id") ?: link.queryParameter("disableCapsuleContextId"))?.let {
+            if (it == "true" || it == "1") warp = true
+        }
         (link.queryParameter("capsule_include_context_id") ?: link.queryParameter("capsuleIncludeContextId"))?.let {
             if (it == "false" || it == "0") warp = true
         }
@@ -104,7 +107,7 @@ fun buildSingBoxEndpointMASQUEBean(bean: MASQUEBean): SingBoxOptions.Endpoint_MA
             protocol = MASQUE_WARP_PROTOCOL
             path = bean.path.blankAsNull() ?: MASQUE_WARP_PATH
             http2_connect_mode = MASQUE_HTTP2_CONNECT_MODE_PLAIN
-            capsule_include_context_id = false
+            disable_capsule_context_id = true
             putHeaderIfAbsent(builtHeaders, HEADER_HOST, MASQUE_WARP_CONNECT_HOST)
             putHeaderIfAbsent(builtHeaders, HEADER_CF_CONNECT_PROTO, MASQUE_WARP_PROTOCOL)
             putHeaderIfAbsent(builtHeaders, HEADER_PQ_ENABLED, HEADER_PQ_ENABLED_FALSE)
@@ -166,6 +169,9 @@ fun parseMASQUEEndpoint(map: Map<String, Any?>): MASQUEBean = MASQUEBean().apply
     connectionRotationInterval = map["connection_rotation_interval"]?.toString().orEmpty()
     if (map["http2_connect_mode"]?.toString() == MASQUE_HTTP2_CONNECT_MODE_PLAIN) {
         warp = true
+    }
+    map["disable_capsule_context_id"]?.let {
+        if (it.toString().toBoolean()) warp = true
     }
     map["capsule_include_context_id"]?.let {
         if (!it.toString().toBoolean()) warp = true

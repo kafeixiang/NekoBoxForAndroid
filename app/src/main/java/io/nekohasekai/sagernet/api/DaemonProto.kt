@@ -198,6 +198,12 @@ data class VpnBrowserHeader(
     val values: List<String>,
 )
 
+data class VpnDeviceCode(
+    val url: String = "",
+    val userCode: String = "",
+    val deadline: Long = 0L,
+)
+
 data class VpnAuthChallenge(
     val id: String = "",
     val banner: String = "",
@@ -208,6 +214,9 @@ data class VpnAuthChallenge(
     val openURL: String = "",
     val deadline: Long = 0L,
     val username: String = "",
+    val localURL: String = "",
+    val supportsDeviceCode: Boolean = false,
+    val deviceCode: VpnDeviceCode? = null,
 )
 
 data class VpnEndpointStatus(
@@ -1095,6 +1104,9 @@ object DaemonProto {
         var openURL = ""
         var deadline = 0L
         var username = ""
+        var localURL = ""
+        var supportsDeviceCode = false
+        var deviceCode: VpnDeviceCode? = null
         while (reader.hasMore()) {
             val (tag, wire) = reader.readTag() ?: break
             when (tag) {
@@ -1107,10 +1119,43 @@ object DaemonProto {
                 7 -> if (wire == 2) openURL = reader.readString() else reader.skip(wire)
                 8 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
                 9 -> if (wire == 2) username = reader.readString() else reader.skip(wire)
+                10 -> if (wire == 2) localURL = reader.readString() else reader.skip(wire)
+                11 -> if (wire == 0) supportsDeviceCode = reader.readVarint() != 0L else reader.skip(wire)
+                12 -> if (wire == 2) deviceCode = parseVpnDeviceCode(reader.readBytes()) else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
-        return VpnAuthChallenge(id, banner, message, error, form, browser, openURL, deadline, username)
+        return VpnAuthChallenge(
+            id = id,
+            banner = banner,
+            message = message,
+            error = error,
+            form = form,
+            browser = browser,
+            openURL = openURL,
+            deadline = deadline,
+            username = username,
+            localURL = localURL,
+            supportsDeviceCode = supportsDeviceCode,
+            deviceCode = deviceCode,
+        )
+    }
+
+    private fun parseVpnDeviceCode(bytes: ByteArray): VpnDeviceCode {
+        val reader = ProtoWireReader(bytes)
+        var url = ""
+        var userCode = ""
+        var deadline = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) url = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) userCode = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnDeviceCode(url = url, userCode = userCode, deadline = deadline)
     }
 
     private fun parseVpnAuthForm(bytes: ByteArray): VpnAuthForm {
@@ -1285,6 +1330,15 @@ object DaemonProto {
         writeStringField(out, 1, endpointTag)
         writeStringField(out, 2, challengeID)
         writeBytesField(out, 4, browserOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** VPNAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; google.protobuf.Empty deviceCode = 5; } */
+    fun buildVpnDeviceCodeSubmission(endpointTag: String, challengeID: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeStringField(out, 2, challengeID)
+        writeBytesField(out, 5, ByteArray(0))
         return wrapGrpcWebFrame(out.toByteArray())
     }
 

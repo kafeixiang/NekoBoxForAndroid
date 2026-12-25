@@ -24,13 +24,13 @@ fun buildSingBoxOutboundTailcatBean(bean: TailcatBean): SingBoxOptions.Outbound_
                 SingBoxOptions.TailcatDERPServer().apply {
                     val trimmed = server.trim()
                     if (trimmed.startsWith("[") && trimmed.contains("]:")) {
-                        host = trimmed.substringAfter("[").substringBefore("]")
-                        derp_port = trimmed.substringAfter("]:").toIntOrNull()
+                        this.server = trimmed.substringAfter("[").substringBefore("]")
+                        this.server_port = trimmed.substringAfter("]:").toIntOrNull()
                     } else if (trimmed.contains(":") && !trimmed.startsWith("[")) {
-                        host = trimmed.substringBeforeLast(":")
-                        derp_port = trimmed.substringAfterLast(":").toIntOrNull()
+                        this.server = trimmed.substringBeforeLast(":")
+                        this.server_port = trimmed.substringAfterLast(":").toIntOrNull()
                     } else {
-                        host = trimmed
+                        this.server = trimmed
                     }
                 }
             }
@@ -141,8 +141,13 @@ fun parseTailcatOutbound(map: Map<String, Any?>): TailcatBean = TailcatBean().ap
                     when (server) {
                         is String -> server
                         is Map<*, *> -> {
-                            val h = server["host"]?.toString() ?: ""
-                            val p = server["derp_port"]?.toString() ?: server["derp-port"]?.toString()
+                            val h = server["server"]?.toString()
+                                ?: server["host"]?.toString()
+                                ?: ""
+                            val p = server["server_port"]?.toString()
+                                ?: server["server-port"]?.toString()
+                                ?: server["derp_port"]?.toString()
+                                ?: server["derp-port"]?.toString()
                             if (h.isNotEmpty() && p != null) "$h:$p" else h
                         }
                         else -> null

@@ -81,6 +81,11 @@ import io.nekohasekai.sagernet.fmt.shadowsocksr.toUri
 import io.nekohasekai.sagernet.fmt.sstp.SSTPBean
 import io.nekohasekai.sagernet.fmt.sstp.buildSingBoxEndpointSSTPBean
 import io.nekohasekai.sagernet.fmt.sstp.parseSSTPEndpoint
+import io.nekohasekai.sagernet.fmt.netbird.NetBirdBean
+import io.nekohasekai.sagernet.fmt.netbird.buildSingBoxEndpointNetBirdBean
+import io.nekohasekai.sagernet.fmt.netbird.parseNetBird
+import io.nekohasekai.sagernet.fmt.netbird.parseNetBirdEndpoint
+import io.nekohasekai.sagernet.fmt.netbird.toUri
 import io.nekohasekai.sagernet.fmt.tailscale.TailcatBean
 import io.nekohasekai.sagernet.fmt.tailscale.TailscaleBean
 import io.nekohasekai.sagernet.fmt.tailscale.buildSingBoxEndpointTailscaleBean
@@ -863,7 +868,7 @@ class ProtocolValidityTest {
         assertEquals("cf-connect-ip", endpoint.protocol)
         assertEquals("/", endpoint.path)
         assertEquals("plain", endpoint.http2_connect_mode)
-        assertEquals(false, endpoint.capsule_include_context_id)
+        assertEquals(true, endpoint.disable_capsule_context_id)
         assertEquals(listOf("172.16.0.2/32", "2606:4700:110::2/128"), endpoint.address)
         assertEquals(listOf("cloudflareaccess.com"), endpoint.headers["Host"])
         assertEquals(listOf("cf-connect-ip"), endpoint.headers["cf-connect-proto"])
@@ -908,7 +913,7 @@ class ProtocolValidityTest {
             "path" to "/",
             "version" to 2,
             "http2_connect_mode" to "plain",
-            "capsule_include_context_id" to false,
+            "disable_capsule_context_id" to true,
             "address" to listOf("172.16.0.2/32", "2606:4700:110::2/128"),
             "headers" to mapOf(
                 "Host" to listOf("cloudflareaccess.com"),
@@ -1976,7 +1981,7 @@ class ProtocolValidityTest {
         assertEquals(original.serverPublicKey, fromSub.serverPublicKey)
         assertEquals(original.serverDiscoKey, fromSub.serverDiscoKey)
 
-        // Test parseTailcatOutbound from Map
+        // Test parseTailcatOutbound from Map (supports both new server/server_port and legacy host/derp_port)
         val map = mapOf<String, Any?>(
             "tag" to "tailcat-p2p",
             "private_key" to "pk123",
@@ -1984,7 +1989,7 @@ class ProtocolValidityTest {
             "server_disco_key" to "sdk789",
             "pre_shared_key" to "psk101",
             "derp_region" to 3,
-            "derp_servers" to listOf("derp.a.com", mapOf("host" to "derp.custom.com", "derp_port" to 8443))
+            "derp_servers" to listOf("derp.a.com", mapOf("server" to "derp.custom.com", "server_port" to 8443))
         )
         val fromMap = parseTailcatOutbound(map)
         assertEquals("tailcat-p2p", fromMap.name)
@@ -1995,17 +2000,98 @@ class ProtocolValidityTest {
         assertEquals(3, fromMap.derpRegion)
         assertEquals("derp.a.com\nderp.custom.com:8443", fromMap.derpServers)
 
-        // Test custom DERP server host & port extraction in outbound builder
+        // Test custom DERP server server & server_port extraction in outbound builder
         val outboundWithPort = buildSingBoxOutboundTailcatBean(fromMap)
         assertEquals(2, outboundWithPort.derp_servers?.size)
-        assertEquals("derp.a.com", outboundWithPort.derp_servers?.get(0)?.host)
-        assertNull(outboundWithPort.derp_servers?.get(0)?.derp_port)
-        assertEquals("derp.custom.com", outboundWithPort.derp_servers?.get(1)?.host)
-        assertEquals(8443, outboundWithPort.derp_servers?.get(1)?.derp_port)
+        assertEquals("derp.a.com", outboundWithPort.derp_servers?.get(0)?.server)
+        assertNull(outboundWithPort.derp_servers?.get(0)?.server_port)
+        assertEquals("derp.custom.com", outboundWithPort.derp_servers?.get(1)?.server)
+        assertEquals(8443, outboundWithPort.derp_servers?.get(1)?.server_port)
 
         // Test ProxyEntity integration
         val entity = ProxyEntity().apply { putBean(original) }
         assertEquals(ProxyEntity.TYPE_TAILCAT, entity.type)
+        assertTrue(entity.haveStandardLink())
+        assertEquals(uri, entity.toStdLink())
+    }
+
+    @Test
+    fun testNetBirdParsingBuildingAndRoundTrip() {
+        val original = NetBirdBean().apply {
+            name = "corp-netbird"
+            setupKey = "A1B2C3D4-SETUP-KEY"
+            managementURL = "https://netbird.example.com:33073"
+            hostname = "android-phone"
+            stateDirectory = "/data/data/netbird"
+            preSharedKey = "psk-secret"
+            postQuantum = "preferred"
+            extraDNSLabels = "corp\ninternal"
+            exitNode = "exit-sg"
+            listenPort = 51820
+            mtu = 1280
+            udpTimeout = "5m"
+            acceptDefaultResolvers = true
+            acceptSearchDomain = true
+        }
+        val endpoint = buildSingBoxEndpointNetBirdBean(original)
+        assertEquals("netbird", endpoint.type)
+        assertEquals("/data/data/netbird", endpoint.state_directory)
+        assertEquals("https://netbird.example.com:33073", endpoint.management_url)
+        assertEquals("A1B2C3D4-SETUP-KEY", endpoint.setup_key)
+        assertEquals("android-phone", endpoint.hostname)
+        assertEquals(listOf("corp", "internal"), endpoint.extra_dns_labels)
+        assertEquals("psk-secret", endpoint.pre_shared_key)
+        assertEquals("preferred", endpoint.post_quantum)
+        assertEquals(51820, endpoint.listen_port)
+        assertEquals("exit-sg", endpoint.exit_node)
+        assertEquals(1280, endpoint.mtu)
+        assertEquals("5m", endpoint.udp_timeout)
+
+        val cloned = original.clone()
+        assertEquals(original.setupKey, cloned.setupKey)
+        assertEquals(original.managementURL, cloned.managementURL)
+        assertEquals(original.postQuantum, cloned.postQuantum)
+        assertEquals(original.acceptDefaultResolvers, cloned.acceptDefaultResolvers)
+        assertEquals(original.acceptSearchDomain, cloned.acceptSearchDomain)
+
+        val uri = original.toUri()
+        assertTrue(uri.startsWith("netbird://"))
+        val reParsed = parseNetBird(uri)
+        assertEquals(original.setupKey, reParsed.setupKey)
+        assertEquals(original.managementURL, reParsed.managementURL)
+        assertEquals(original.hostname, reParsed.hostname)
+        assertEquals(original.postQuantum, reParsed.postQuantum)
+        assertEquals(original.exitNode, reParsed.exitNode)
+        assertEquals(original.listenPort, reParsed.listenPort)
+        assertEquals(original.mtu, reParsed.mtu)
+        assertEquals(original.acceptDefaultResolvers, reParsed.acceptDefaultResolvers)
+        assertEquals(original.acceptSearchDomain, reParsed.acceptSearchDomain)
+        assertEquals(original.name, reParsed.name)
+
+        val fromMap = parseNetBirdEndpoint(
+            mapOf(
+                "type" to "netbird",
+                "tag" to "nb-json",
+                "management_url" to "https://api.netbird.io",
+                "setup_key" to "sk-123",
+                "hostname" to "phone",
+                "post_quantum" to "required",
+                "extra_dns_labels" to listOf("lab"),
+                "listen_port" to 51821,
+                "mtu" to 1320,
+            )
+        )
+        assertEquals("nb-json", fromMap.name)
+        assertEquals("sk-123", fromMap.setupKey)
+        assertEquals("required", fromMap.postQuantum)
+        assertEquals("lab", fromMap.extraDNSLabels)
+        assertEquals(51821, fromMap.listenPort)
+        assertEquals(1320, fromMap.mtu)
+
+        val entity = ProxyEntity().apply { putBean(original) }
+        assertEquals(ProxyEntity.TYPE_NETBIRD, entity.type)
+        assertEquals("NetBird", entity.displayType())
+        assertEquals("NetBird/PQ", entity.displayDetailedType())
         assertTrue(entity.haveStandardLink())
         assertEquals(uri, entity.toStdLink())
     }

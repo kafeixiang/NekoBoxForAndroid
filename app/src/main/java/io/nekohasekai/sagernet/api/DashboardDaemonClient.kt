@@ -1858,6 +1858,12 @@ object DashboardDaemonClient {
         DaemonProto.buildVpnBrowserResponseSubmission(tag, challengeId, finalUrl, cookies, headers),
     )
 
+    suspend fun requestVpnDeviceCode(tag: String, challengeId: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/SubmitVPNAuthResponse",
+            DaemonProto.buildVpnDeviceCodeSubmission(tag, challengeId),
+        )
+
     suspend fun cancelVpnAuthChallenge(tag: String, challengeId: String): Boolean =
         postGrpcWebUnary(
             "daemon.StartedService/CancelVPNAuthChallenge",

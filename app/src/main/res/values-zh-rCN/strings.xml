@@ -1138,4 +1138,18 @@
     <string name="vpn_auth_header_value_hint">Header 值</string>
     <string name="vpn_auth_submit">提交</string>
     <string name="vpn_auth_cancel">取消认证</string>
+
+    <!-- NetBird 与设备码认证 -->
+    <string name="netbird_setup_key">安装密钥 (Setup Key)</string>
+    <string name="netbird_pre_shared_key">预共享密钥 (Pre-Shared Key)</string>
+    <string name="netbird_management_url">管理服务地址 (Management URL)</string>
+    <string name="netbird_post_quantum">后量子加密 (Post-Quantum)</string>
+    <string name="netbird_extra_dns_labels">额外 DNS 标签</string>
+    <string name="netbird_udp_timeout">UDP 超时</string>
+    <string name="netbird_accept_default_resolvers">接受默认 DNS 解析器</string>
+    <string name="netbird_accept_search_domain">接受搜索域</string>
+    <string name="vpn_auth_request_device_code">使用设备码登录</string>
+    <string name="vpn_auth_device_code_label">设备码</string>
+    <string name="vpn_auth_copy_device_code">复制设备码</string>
+    <string name="vpn_auth_open_local_url">打开本地认证链接</string>
 </resources>

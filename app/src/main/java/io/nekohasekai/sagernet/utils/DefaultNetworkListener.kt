@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.utils
 
 import android.annotation.TargetApi
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -25,8 +26,11 @@ object DefaultNetworkListener {
                 Libcore.updateDefaultInterface("", -1, 1500, 3, false, false, "")
                 return
             }
-            val link = SagerNet.connectivity.getLinkProperties(network) ?: return
             val caps = SagerNet.connectivity.getNetworkCapabilities(network)
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+                return
+            }
+            val link = SagerNet.connectivity.getLinkProperties(network) ?: return
             val ifName = link.interfaceName ?: return
             val ifIndex = try {
                 java.net.NetworkInterface.getByName(ifName)?.index ?: 1
@@ -130,6 +134,12 @@ object DefaultNetworkListener {
         override fun onCapabilitiesChanged(
             network: Network, networkCapabilities: NetworkCapabilities
         ) { // it's a good idea to refresh capabilities
+            runBlocking { networkActor.send(NetworkMessage.Update(network)) }
+        }
+
+        override fun onLinkPropertiesChanged(
+            network: Network, linkProperties: LinkProperties
+        ) {
             runBlocking { networkActor.send(NetworkMessage.Update(network)) }
         }
 
