@@ -1860,14 +1860,56 @@ object DashboardDaemonClient {
 
     suspend fun requestVpnDeviceCode(tag: String, challengeId: String): Boolean =
         postGrpcWebUnary(
-            "daemon.StartedService/SubmitVPNAuthResponse",
-            DaemonProto.buildVpnDeviceCodeSubmission(tag, challengeId),
+            "daemon.StartedService/RequestVPNDeviceCode",
+            DaemonProto.buildVpnAuthTarget(tag, challengeId),
         )
 
     suspend fun cancelVpnAuthChallenge(tag: String, challengeId: String): Boolean =
         postGrpcWebUnary(
             "daemon.StartedService/CancelVPNAuthChallenge",
-            DaemonProto.buildVpnAuthChallengeCancel(tag, challengeId),
+            DaemonProto.buildVpnAuthTarget(tag, challengeId),
+        )
+
+    fun subscribeNetBirdStatus(tag: String): Flow<NetBirdEndpointStatus> =
+        streamGrpcWebOnce(
+            methodPath = "daemon.StartedService/SubscribeNetBirdStatus",
+            requestFrame = DaemonProto.buildNetBirdEndpointRequest(tag),
+            parser = DaemonProto::parseNetBirdEndpointStatus,
+        )
+
+    fun startNetBirdPing(tag: String, publicKey: String): Flow<NetBirdPingResponse> =
+        streamGrpcWebOnce(
+            methodPath = "daemon.StartedService/StartNetBirdPing",
+            requestFrame = DaemonProto.buildNetBirdPingRequest(tag, publicKey),
+            parser = DaemonProto::parseNetBirdPingResponse,
+        )
+
+    suspend fun setNetBirdExitNode(tag: String, selection: NetBirdExitNodeSelection): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/SetNetBirdExitNode",
+            DaemonProto.buildSetNetBirdExitNodeRequest(tag, selection),
+        )
+
+    suspend fun setNetBirdNetworks(
+        tag: String,
+        networkIDs: List<String>,
+        enabled: Boolean,
+    ): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/SetNetBirdNetworks",
+            DaemonProto.buildSetNetBirdNetworksRequest(tag, networkIDs, enabled),
+        )
+
+    suspend fun netBirdLogin(tag: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/NetBirdLogin",
+            DaemonProto.buildNetBirdEndpointRequest(tag),
+        )
+
+    suspend fun netBirdLogout(tag: String): Boolean =
+        postGrpcWebUnary(
+            "daemon.StartedService/NetBirdLogout",
+            DaemonProto.buildNetBirdEndpointRequest(tag),
         )
 
     suspend fun submitOpenConnectFormResponse(

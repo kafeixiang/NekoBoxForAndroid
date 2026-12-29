@@ -1246,4 +1246,29 @@
     <string name="vpn_auth_device_code_label">Device Code</string>
     <string name="vpn_auth_copy_device_code">Copy Device Code</string>
     <string name="vpn_auth_open_local_url">Open Local Auth URL</string>
+    <string name="netbird_login">Log in</string>
+    <string name="netbird_logout">Log out</string>
+    <string name="netbird_manage">Manage NetBird</string>
+    <string name="netbird_networks">Networks</string>
+    <string name="netbird_devices">Devices</string>
+    <string name="netbird_addresses">NetBird Addresses</string>
+    <string name="netbird_fqdn" translatable="false">FQDN</string>
+    <string name="netbird_agent_version">Agent Version</string>
+    <string name="netbird_public_key">Public Key</string>
+    <string name="netbird_idle">Idle</string>
+    <string name="netbird_suspended">Suspended</string>
+    <string name="netbird_relayed">Relayed connection</string>
+    <string name="netbird_relay_server">Relay server</string>
+    <string name="netbird_available">Available</string>
+    <string name="netbird_unavailable">Unavailable</string>
+    <string name="netbird_ping_latency">%1$d ms</string>
+    <string name="netbird_reload">Reload status</string>
+    <string name="netbird_status_ended">NetBird status disconnected</string>
+    <string name="netbird_exit_node_default">Default</string>
+    <string name="netbird_exit_node_disabled">Disabled</string>
+    <string name="netbird_exit_node_networks">Exit Node Networks</string>
+    <string name="netbird_exit_node_peers">Exit Node Peers</string>
+    <string name="netbird_no_networks">No networks available</string>
+    <string name="netbird_no_devices">No peer devices</string>
+    <string name="netbird_copied">Copied to clipboard</string>
 </resources>

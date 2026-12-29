@@ -198,10 +198,16 @@ data class VpnBrowserHeader(
     val values: List<String>,
 )
 
-data class VpnDeviceCode(
+data class VpnAuthUrl(
     val url: String = "",
-    val userCode: String = "",
+    val local: Boolean = false,
+    val code: String = "",
     val deadline: Long = 0L,
+)
+
+data class VpnAuthLinks(
+    val urls: List<VpnAuthUrl> = emptyList(),
+    val canRequestDeviceCode: Boolean = false,
 )
 
 data class VpnAuthChallenge(
@@ -214,9 +220,145 @@ data class VpnAuthChallenge(
     val openURL: String = "",
     val deadline: Long = 0L,
     val username: String = "",
-    val localURL: String = "",
-    val supportsDeviceCode: Boolean = false,
-    val deviceCode: VpnDeviceCode? = null,
+    val links: VpnAuthLinks? = null,
+) {
+    val effectiveLinks: VpnAuthLinks?
+        get() = when {
+            links != null -> links
+            openURL.isNotBlank() -> VpnAuthLinks(urls = listOf(VpnAuthUrl(url = openURL)))
+            else -> null
+        }
+}
+
+const val NETBIRD_EXIT_NODE_DEFAULT = "default"
+const val NETBIRD_EXIT_NODE_DISABLED = "disabled"
+const val NETBIRD_EXIT_NODE_NETWORK = "network"
+const val NETBIRD_EXIT_NODE_PEER = "peer"
+
+const val NETBIRD_CONNECTION_CONNECTED = "connected"
+const val NETBIRD_CONNECTION_CONNECTING = "connecting"
+const val NETBIRD_CONNECTION_IDLE = "idle"
+const val NETBIRD_CONNECTION_SUSPENDED = "suspended"
+
+data class NetBirdPeer(
+    val publicKey: String = "",
+    val hostName: String = "",
+    val fqdn: String = "",
+    val agentVersion: String = "",
+    val netBirdIPs: List<String> = emptyList(),
+    val connection: String = "",
+    val relayed: Boolean = false,
+    val endpoint: String = "",
+    val relayServer: String = "",
+    val expired: Boolean = false,
+    val exitNode: Boolean = false,
+    val exitNodeOption: Boolean = false,
+    val rxBytes: Long = 0L,
+    val txBytes: Long = 0L,
+) {
+    val displayName: String
+        get() = hostName.ifEmpty { netBirdIPs.firstOrNull() ?: publicKey }
+
+    val formattedFqdn: String
+        get() = fqdn.trimEnd('.')
+
+    val sortOrder: Int
+        get() = when (connection.lowercase()) {
+            NETBIRD_CONNECTION_CONNECTED -> 0
+            NETBIRD_CONNECTION_CONNECTING, NETBIRD_CONNECTION_IDLE -> 1
+            else -> 2
+        }
+}
+
+data class NetBirdExitNodeSelection(
+    val mode: String = NETBIRD_EXIT_NODE_DEFAULT,
+    val networkID: String = "",
+    val publicKey: String = "",
+) {
+    fun normalized(): NetBirdExitNodeSelection = when (mode) {
+        NETBIRD_EXIT_NODE_DISABLED -> NetBirdExitNodeSelection(mode = NETBIRD_EXIT_NODE_DISABLED)
+        NETBIRD_EXIT_NODE_NETWORK -> NetBirdExitNodeSelection(mode = NETBIRD_EXIT_NODE_NETWORK, networkID = networkID)
+        NETBIRD_EXIT_NODE_PEER -> NetBirdExitNodeSelection(mode = NETBIRD_EXIT_NODE_PEER, publicKey = publicKey)
+        else -> NetBirdExitNodeSelection(mode = NETBIRD_EXIT_NODE_DEFAULT)
+    }
+
+    fun matchesActiveNode(node: NetBirdActiveExitNode): Boolean = when (mode) {
+        NETBIRD_EXIT_NODE_NETWORK -> node.networkID == networkID
+        NETBIRD_EXIT_NODE_PEER -> node.publicKey == publicKey
+        else -> false
+    }
+}
+
+data class NetBirdActiveExitNode(
+    val networkID: String = "",
+    val publicKey: String = "",
+)
+
+data class NetBirdExitNodeStatus(
+    val selection: NetBirdExitNodeSelection? = null,
+    val defaultExitNode: String = "",
+    val ipv4: NetBirdActiveExitNode? = null,
+    val ipv6: NetBirdActiveExitNode? = null,
+    val error: String = "",
+)
+
+data class NetBirdNetworkRoute(
+    val prefix: String = "",
+    val domains: List<String> = emptyList(),
+    val addresses: List<String> = emptyList(),
+    val peers: List<String> = emptyList(),
+    val activePeer: String = "",
+)
+
+data class NetBirdNetwork(
+    val id: String = "",
+    val enabled: Boolean = false,
+    val routes: List<NetBirdNetworkRoute> = emptyList(),
+)
+
+data class NetBirdEndpointStatus(
+    val status: VpnEndpointStatus? = null,
+    val self: NetBirdPeer? = null,
+    val peers: List<NetBirdPeer> = emptyList(),
+    val exitNode: NetBirdExitNodeStatus? = null,
+    val exitNodes: List<NetBirdNetwork> = emptyList(),
+    val networks: List<NetBirdNetwork> = emptyList(),
+    val registered: Boolean = false,
+) {
+    val hasExitNodeOptions: Boolean
+        get() {
+            val mode = exitNode?.selection?.mode.orEmpty()
+            return exitNodes.isNotEmpty() ||
+                exitNode?.defaultExitNode.orEmpty().isNotEmpty() ||
+                peers.any { it.exitNodeOption } ||
+                mode == NETBIRD_EXIT_NODE_NETWORK ||
+                mode == NETBIRD_EXIT_NODE_PEER
+        }
+
+    fun peerName(publicKey: String): String =
+        peers.firstOrNull { it.publicKey == publicKey }?.displayName ?: publicKey
+
+    val exitNodeSelectionName: String
+        get() {
+            val current = exitNode ?: return ""
+            val sel = current.selection
+            return when (sel?.mode) {
+                NETBIRD_EXIT_NODE_NETWORK -> sel.networkID
+                NETBIRD_EXIT_NODE_PEER -> peerName(sel.publicKey)
+                else -> current.defaultExitNode
+            }
+        }
+
+    fun sortedPeers(): List<NetBirdPeer> =
+        peers.sortedWith(compareBy({ it.sortOrder }, { it.displayName }))
+}
+
+data class NetBirdPingResponse(
+    val latencyMs: Double = 0.0,
+    val isDirect: Boolean = false,
+    val endpoint: String = "",
+    val relayServer: String = "",
+    val error: String = "",
 )
 
 data class VpnEndpointStatus(
@@ -1104,9 +1246,7 @@ object DaemonProto {
         var openURL = ""
         var deadline = 0L
         var username = ""
-        var localURL = ""
-        var supportsDeviceCode = false
-        var deviceCode: VpnDeviceCode? = null
+        var links: VpnAuthLinks? = null
         while (reader.hasMore()) {
             val (tag, wire) = reader.readTag() ?: break
             when (tag) {
@@ -1119,9 +1259,7 @@ object DaemonProto {
                 7 -> if (wire == 2) openURL = reader.readString() else reader.skip(wire)
                 8 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
                 9 -> if (wire == 2) username = reader.readString() else reader.skip(wire)
-                10 -> if (wire == 2) localURL = reader.readString() else reader.skip(wire)
-                11 -> if (wire == 0) supportsDeviceCode = reader.readVarint() != 0L else reader.skip(wire)
-                12 -> if (wire == 2) deviceCode = parseVpnDeviceCode(reader.readBytes()) else reader.skip(wire)
+                13 -> if (wire == 2) links = parseVpnAuthLinks(reader.readBytes()) else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
@@ -1135,27 +1273,42 @@ object DaemonProto {
             openURL = openURL,
             deadline = deadline,
             username = username,
-            localURL = localURL,
-            supportsDeviceCode = supportsDeviceCode,
-            deviceCode = deviceCode,
+            links = links,
         )
     }
 
-    private fun parseVpnDeviceCode(bytes: ByteArray): VpnDeviceCode {
+    private fun parseVpnAuthLinks(bytes: ByteArray): VpnAuthLinks {
+        val reader = ProtoWireReader(bytes)
+        val urls = mutableListOf<VpnAuthUrl>()
+        var canRequestDeviceCode = false
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) urls.add(parseVpnAuthUrl(reader.readBytes())) else reader.skip(wire)
+                2 -> if (wire == 0) canRequestDeviceCode = reader.readVarint() != 0L else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return VpnAuthLinks(urls = urls, canRequestDeviceCode = canRequestDeviceCode)
+    }
+
+    private fun parseVpnAuthUrl(bytes: ByteArray): VpnAuthUrl {
         val reader = ProtoWireReader(bytes)
         var url = ""
-        var userCode = ""
+        var local = false
+        var code = ""
         var deadline = 0L
         while (reader.hasMore()) {
             val (tag, wire) = reader.readTag() ?: break
             when (tag) {
                 1 -> if (wire == 2) url = reader.readString() else reader.skip(wire)
-                2 -> if (wire == 2) userCode = reader.readString() else reader.skip(wire)
-                3 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
+                2 -> if (wire == 0) local = reader.readVarint() != 0L else reader.skip(wire)
+                3 -> if (wire == 2) code = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 0) deadline = reader.readVarint() else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
-        return VpnDeviceCode(url = url, userCode = userCode, deadline = deadline)
+        return VpnAuthUrl(url = url, local = local, code = code, deadline = deadline)
     }
 
     private fun parseVpnAuthForm(bytes: ByteArray): VpnAuthForm {
@@ -1333,21 +1486,276 @@ object DaemonProto {
         return wrapGrpcWebFrame(out.toByteArray())
     }
 
-    /** VPNAuthResponseSubmission { string endpointTag = 1; string challengeID = 2; google.protobuf.Empty deviceCode = 5; } */
-    fun buildVpnDeviceCodeSubmission(endpointTag: String, challengeID: String): ByteArray {
+    /** VPNAuthTarget { string endpointTag = 1; string challengeID = 2; } */
+    fun buildVpnAuthTarget(endpointTag: String, challengeID: String): ByteArray {
         val out = ByteArrayOutputStream()
         writeStringField(out, 1, endpointTag)
         writeStringField(out, 2, challengeID)
-        writeBytesField(out, 5, ByteArray(0))
         return wrapGrpcWebFrame(out.toByteArray())
     }
 
-    /** VPNAuthChallengeCancel { string endpointTag = 1; string challengeID = 2; } */
-    fun buildVpnAuthChallengeCancel(endpointTag: String, challengeID: String): ByteArray {
+    /** Alias for CancelVPNAuthChallenge (VPNAuthTarget wire format). */
+    fun buildVpnAuthChallengeCancel(endpointTag: String, challengeID: String): ByteArray =
+        buildVpnAuthTarget(endpointTag, challengeID)
+
+    /** NetBirdStatusRequest / NetBirdLoginRequest / NetBirdLogoutRequest { string endpointTag = 1; } */
+    fun buildNetBirdEndpointRequest(endpointTag: String): ByteArray = buildStringFieldRequest(1, endpointTag)
+
+    /** NetBirdPingRequest { string endpointTag = 1; string publicKey = 2; } */
+    fun buildNetBirdPingRequest(endpointTag: String, publicKey: String): ByteArray {
         val out = ByteArrayOutputStream()
         writeStringField(out, 1, endpointTag)
-        writeStringField(out, 2, challengeID)
+        writeStringField(out, 2, publicKey)
         return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** SetNetBirdExitNodeRequest { string endpointTag = 1; NetBirdExitNodeSelection selection = 2; } */
+    fun buildSetNetBirdExitNodeRequest(endpointTag: String, selection: NetBirdExitNodeSelection): ByteArray {
+        val selOut = ByteArrayOutputStream()
+        writeStringField(selOut, 1, selection.mode)
+        writeStringField(selOut, 2, selection.networkID)
+        writeStringField(selOut, 3, selection.publicKey)
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        writeBytesField(out, 2, selOut.toByteArray())
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** SetNetBirdNetworksRequest { string endpointTag = 1; repeated string networkIDs = 2; bool enabled = 3; } */
+    fun buildSetNetBirdNetworksRequest(
+        endpointTag: String,
+        networkIDs: List<String>,
+        enabled: Boolean,
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        writeStringField(out, 1, endpointTag)
+        for (id in networkIDs) {
+            writeStringField(out, 2, id)
+        }
+        if (enabled) {
+            writeVarint(out, ((3 shl 3) or 0).toLong())
+            writeVarint(out, 1L)
+        }
+        return wrapGrpcWebFrame(out.toByteArray())
+    }
+
+    /** NetBirdEndpointStatus { VPNEndpointStatus status=1; NetBirdPeer self=2; repeated NetBirdPeer peers=3; NetBirdExitNodeStatus exitNode=4; repeated NetBirdNetwork exitNodes=5; repeated NetBirdNetwork networks=6; bool registered=7; } */
+    fun parseNetBirdEndpointStatus(bytes: ByteArray): NetBirdEndpointStatus {
+        val reader = ProtoWireReader(bytes)
+        var status: VpnEndpointStatus? = null
+        var self: NetBirdPeer? = null
+        val peers = mutableListOf<NetBirdPeer>()
+        var exitNode: NetBirdExitNodeStatus? = null
+        val exitNodes = mutableListOf<NetBirdNetwork>()
+        val networks = mutableListOf<NetBirdNetwork>()
+        var registered = false
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) status = parseVpnEndpointStatus(reader.readBytes()) else reader.skip(wire)
+                2 -> if (wire == 2) self = parseNetBirdPeer(reader.readBytes()) else reader.skip(wire)
+                3 -> if (wire == 2) peers.add(parseNetBirdPeer(reader.readBytes())) else reader.skip(wire)
+                4 -> if (wire == 2) exitNode = parseNetBirdExitNodeStatus(reader.readBytes()) else reader.skip(wire)
+                5 -> if (wire == 2) exitNodes.add(parseNetBirdNetwork(reader.readBytes())) else reader.skip(wire)
+                6 -> if (wire == 2) networks.add(parseNetBirdNetwork(reader.readBytes())) else reader.skip(wire)
+                7 -> if (wire == 0) registered = reader.readVarint() != 0L else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdEndpointStatus(
+            status = status,
+            self = self,
+            peers = peers,
+            exitNode = exitNode,
+            exitNodes = exitNodes,
+            networks = networks,
+            registered = registered,
+        )
+    }
+
+    private fun parseNetBirdPeer(bytes: ByteArray): NetBirdPeer {
+        val reader = ProtoWireReader(bytes)
+        var publicKey = ""
+        var hostName = ""
+        var fqdn = ""
+        var agentVersion = ""
+        val netBirdIPs = mutableListOf<String>()
+        var connection = ""
+        var relayed = false
+        var endpoint = ""
+        var relayServer = ""
+        var expired = false
+        var exitNode = false
+        var exitNodeOption = false
+        var rxBytes = 0L
+        var txBytes = 0L
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) publicKey = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) hostName = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) fqdn = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) agentVersion = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) netBirdIPs.add(reader.readString()) else reader.skip(wire)
+                6 -> if (wire == 2) connection = reader.readString() else reader.skip(wire)
+                7 -> if (wire == 0) relayed = reader.readVarint() != 0L else reader.skip(wire)
+                8 -> if (wire == 2) endpoint = reader.readString() else reader.skip(wire)
+                9 -> if (wire == 2) relayServer = reader.readString() else reader.skip(wire)
+                10 -> if (wire == 0) expired = reader.readVarint() != 0L else reader.skip(wire)
+                11 -> if (wire == 0) exitNode = reader.readVarint() != 0L else reader.skip(wire)
+                12 -> if (wire == 0) exitNodeOption = reader.readVarint() != 0L else reader.skip(wire)
+                13 -> if (wire == 0) rxBytes = reader.readVarint() else reader.skip(wire)
+                14 -> if (wire == 0) txBytes = reader.readVarint() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdPeer(
+            publicKey = publicKey,
+            hostName = hostName,
+            fqdn = fqdn,
+            agentVersion = agentVersion,
+            netBirdIPs = netBirdIPs,
+            connection = connection,
+            relayed = relayed,
+            endpoint = endpoint,
+            relayServer = relayServer,
+            expired = expired,
+            exitNode = exitNode,
+            exitNodeOption = exitNodeOption,
+            rxBytes = rxBytes,
+            txBytes = txBytes,
+        )
+    }
+
+    private fun parseNetBirdExitNodeStatus(bytes: ByteArray): NetBirdExitNodeStatus {
+        val reader = ProtoWireReader(bytes)
+        var selection: NetBirdExitNodeSelection? = null
+        var defaultExitNode = ""
+        var ipv4: NetBirdActiveExitNode? = null
+        var ipv6: NetBirdActiveExitNode? = null
+        var error = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) selection = parseNetBirdExitNodeSelection(reader.readBytes()) else reader.skip(wire)
+                2 -> if (wire == 2) defaultExitNode = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) ipv4 = parseNetBirdActiveExitNode(reader.readBytes()) else reader.skip(wire)
+                4 -> if (wire == 2) ipv6 = parseNetBirdActiveExitNode(reader.readBytes()) else reader.skip(wire)
+                5 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdExitNodeStatus(
+            selection = selection,
+            defaultExitNode = defaultExitNode,
+            ipv4 = ipv4,
+            ipv6 = ipv6,
+            error = error,
+        )
+    }
+
+    private fun parseNetBirdExitNodeSelection(bytes: ByteArray): NetBirdExitNodeSelection {
+        val reader = ProtoWireReader(bytes)
+        var mode = ""
+        var networkID = ""
+        var publicKey = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) mode = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) networkID = reader.readString() else reader.skip(wire)
+                3 -> if (wire == 2) publicKey = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdExitNodeSelection(mode = mode, networkID = networkID, publicKey = publicKey)
+    }
+
+    private fun parseNetBirdActiveExitNode(bytes: ByteArray): NetBirdActiveExitNode {
+        val reader = ProtoWireReader(bytes)
+        var networkID = ""
+        var publicKey = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) networkID = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) publicKey = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdActiveExitNode(networkID = networkID, publicKey = publicKey)
+    }
+
+    private fun parseNetBirdNetwork(bytes: ByteArray): NetBirdNetwork {
+        val reader = ProtoWireReader(bytes)
+        var id = ""
+        var enabled = false
+        val routes = mutableListOf<NetBirdNetworkRoute>()
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) id = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 0) enabled = reader.readVarint() != 0L else reader.skip(wire)
+                3 -> if (wire == 2) routes.add(parseNetBirdNetworkRoute(reader.readBytes())) else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdNetwork(id = id, enabled = enabled, routes = routes)
+    }
+
+    private fun parseNetBirdNetworkRoute(bytes: ByteArray): NetBirdNetworkRoute {
+        val reader = ProtoWireReader(bytes)
+        var prefix = ""
+        val domains = mutableListOf<String>()
+        val addresses = mutableListOf<String>()
+        val peers = mutableListOf<String>()
+        var activePeer = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 2) prefix = reader.readString() else reader.skip(wire)
+                2 -> if (wire == 2) domains.add(reader.readString()) else reader.skip(wire)
+                3 -> if (wire == 2) addresses.add(reader.readString()) else reader.skip(wire)
+                4 -> if (wire == 2) peers.add(reader.readString()) else reader.skip(wire)
+                5 -> if (wire == 2) activePeer = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdNetworkRoute(
+            prefix = prefix,
+            domains = domains,
+            addresses = addresses,
+            peers = peers,
+            activePeer = activePeer,
+        )
+    }
+
+    /** NetBirdPingResponse { double latencyMs = 1; bool isDirect = 2; string endpoint = 3; string relayServer = 4; string error = 5; } */
+    fun parseNetBirdPingResponse(bytes: ByteArray): NetBirdPingResponse {
+        val reader = ProtoWireReader(bytes)
+        var latencyMs = 0.0
+        var isDirect = false
+        var endpoint = ""
+        var relayServer = ""
+        var error = ""
+        while (reader.hasMore()) {
+            val (tag, wire) = reader.readTag() ?: break
+            when (tag) {
+                1 -> if (wire == 1) latencyMs = reader.readDouble() else reader.skip(wire)
+                2 -> if (wire == 0) isDirect = reader.readVarint() != 0L else reader.skip(wire)
+                3 -> if (wire == 2) endpoint = reader.readString() else reader.skip(wire)
+                4 -> if (wire == 2) relayServer = reader.readString() else reader.skip(wire)
+                5 -> if (wire == 2) error = reader.readString() else reader.skip(wire)
+                else -> reader.skip(wire)
+            }
+        }
+        return NetBirdPingResponse(
+            latencyMs = latencyMs,
+            isDirect = isDirect,
+            endpoint = endpoint,
+            relayServer = relayServer,
+            error = error,
+        )
     }
 
     /** STUNTestRequest { string server = 1; string outboundTag = 2; } */

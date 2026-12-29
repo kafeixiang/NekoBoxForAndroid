@@ -2889,4 +2889,170 @@ class ProtocolValidityTest {
         val mieru = MieruBean().apply { initializeDefaultValues() }
         assertEquals("MULTIPLEXING_DEFAULT", mieru.multiplexing)
     }
+
+    @Test
+    fun testVpnAuthLinksAndNetBirdDaemonProto() {
+        fun encodeString(out: java.io.ByteArrayOutputStream, field: Int, v: String) {
+            val b = v.toByteArray(Charsets.UTF_8)
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, ((field shl 3) or 2).toLong())
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, b.size.toLong())
+            out.write(b)
+        }
+        fun encodeBytes(out: java.io.ByteArrayOutputStream, field: Int, b: ByteArray) {
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, ((field shl 3) or 2).toLong())
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, b.size.toLong())
+            out.write(b)
+        }
+        fun encodeVarint(out: java.io.ByteArrayOutputStream, field: Int, v: Long) {
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, ((field shl 3) or 0).toLong())
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, v)
+        }
+        fun encodeDouble(out: java.io.ByteArrayOutputStream, field: Int, v: Double) {
+            io.nekohasekai.sagernet.api.DaemonProto.writeVarint(out, ((field shl 3) or 1).toLong())
+            val bits = java.lang.Double.doubleToLongBits(v)
+            for (i in 0 until 8) out.write(((bits ushr (i * 8)) and 0xFFL).toInt())
+        }
+
+        // 1. VPNAuthChallenge with v1.15.0-beta.7 VPNAuthLinks (field 13)
+        val url1 = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "http://127.0.0.1:53000/login")
+            encodeVarint(this, 2, 1L)
+        }.toByteArray()
+        val url2 = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "https://app.netbird.io/activate")
+            encodeVarint(this, 2, 0L)
+            encodeString(this, 3, "ABCD-1234")
+            encodeVarint(this, 4, 1799000000L)
+        }.toByteArray()
+        val linksBytes = java.io.ByteArrayOutputStream().apply {
+            encodeBytes(this, 1, url1)
+            encodeBytes(this, 1, url2)
+            encodeVarint(this, 2, 1L)
+        }.toByteArray()
+        val challengeBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "ch-1")
+            encodeString(this, 3, "Sign in to NetBird")
+            encodeBytes(this, 13, linksBytes)
+        }.toByteArray()
+
+        val parsedChallenge = io.nekohasekai.sagernet.api.DaemonProto.parseVpnAuthChallenge(challengeBytes)
+        assertEquals("ch-1", parsedChallenge.id)
+        assertEquals("Sign in to NetBird", parsedChallenge.message)
+        assertNotNull(parsedChallenge.effectiveLinks)
+        assertEquals(true, parsedChallenge.effectiveLinks!!.canRequestDeviceCode)
+        assertEquals(2, parsedChallenge.effectiveLinks!!.urls.size)
+        assertEquals(true, parsedChallenge.effectiveLinks!!.urls[0].local)
+        assertEquals("ABCD-1234", parsedChallenge.effectiveLinks!!.urls[1].code)
+        assertEquals(1799000000L, parsedChallenge.effectiveLinks!!.urls[1].deadline)
+
+        // Legacy deprecated openURL fallback
+        val legacyChallenge = io.nekohasekai.sagernet.api.VpnAuthChallenge(id = "ch-2", openURL = "https://example.com/auth")
+        assertEquals(1, legacyChallenge.effectiveLinks?.urls?.size)
+        assertEquals("https://example.com/auth", legacyChallenge.effectiveLinks?.urls?.first()?.url)
+
+        // 2. NetBirdEndpointStatus wire decoding (including registered=7)
+        val vpnStatusBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "nb-out")
+            encodeString(this, 2, "netbird")
+            encodeString(this, 3, "NetBird")
+            encodeString(this, 4, "connected")
+        }.toByteArray()
+        val selfPeerBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "pk-self")
+            encodeString(this, 2, "pixel-phone")
+            encodeString(this, 3, "pixel.netbird.selfhosted.")
+            encodeString(this, 4, "0.40.0")
+            encodeString(this, 5, "100.64.0.10")
+        }.toByteArray()
+        val peerOnlineBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "pk-exit")
+            encodeString(this, 2, "exit-box")
+            encodeString(this, 5, "100.64.0.2")
+            encodeString(this, 6, "connected")
+            encodeVarint(this, 12, 1L)
+        }.toByteArray()
+        val peerIdleBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "pk-idle")
+            encodeString(this, 2, "a-idle-box")
+            encodeString(this, 6, "idle")
+        }.toByteArray()
+        val selBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "peer")
+            encodeString(this, 3, "pk-exit")
+        }.toByteArray()
+        val activeNodeBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 2, "pk-exit")
+        }.toByteArray()
+        val exitStatusBytes = java.io.ByteArrayOutputStream().apply {
+            encodeBytes(this, 1, selBytes)
+            encodeBytes(this, 3, activeNodeBytes)
+        }.toByteArray()
+        val routeBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "10.20.0.0/16")
+        }.toByteArray()
+        val networkBytes = java.io.ByteArrayOutputStream().apply {
+            encodeString(this, 1, "corp-lan")
+            encodeVarint(this, 2, 1L)
+            encodeBytes(this, 3, routeBytes)
+        }.toByteArray()
+        val nbStatusBytes = java.io.ByteArrayOutputStream().apply {
+            encodeBytes(this, 1, vpnStatusBytes)
+            encodeBytes(this, 2, selfPeerBytes)
+            encodeBytes(this, 3, peerIdleBytes)
+            encodeBytes(this, 3, peerOnlineBytes)
+            encodeBytes(this, 4, exitStatusBytes)
+            encodeBytes(this, 6, networkBytes)
+            encodeVarint(this, 7, 1L)
+        }.toByteArray()
+
+        val parsedNb = io.nekohasekai.sagernet.api.DaemonProto.parseNetBirdEndpointStatus(nbStatusBytes)
+        assertEquals(true, parsedNb.registered)
+        assertEquals("connected", parsedNb.status?.state)
+        assertEquals("pixel.netbird.selfhosted", parsedNb.self?.formattedFqdn)
+        assertTrue(parsedNb.hasExitNodeOptions)
+        assertEquals("exit-box", parsedNb.exitNodeSelectionName)
+        assertEquals("pk-exit", parsedNb.sortedPeers().first().publicKey)
+        assertEquals(1, parsedNb.networks.size)
+        assertEquals("corp-lan", parsedNb.networks.first().id)
+        assertEquals(true, parsedNb.networks.first().enabled)
+
+        // 3. NetBirdPingResponse decoding
+        val pingBytes = java.io.ByteArrayOutputStream().apply {
+            encodeDouble(this, 1, 23.5)
+            encodeVarint(this, 2, 1L)
+            encodeString(this, 3, "203.0.113.9:51820")
+        }.toByteArray()
+        val parsedPing = io.nekohasekai.sagernet.api.DaemonProto.parseNetBirdPingResponse(pingBytes)
+        assertEquals(23.5, parsedPing.latencyMs, 0.001)
+        assertEquals(true, parsedPing.isDirect)
+        assertEquals("203.0.113.9:51820", parsedPing.endpoint)
+
+        // 4. Request builders produce valid gRPC-Web framed requests
+        assertTrue(io.nekohasekai.sagernet.api.DaemonProto.buildVpnAuthTarget("nb-out", "ch-1").size > 5)
+        assertTrue(
+            io.nekohasekai.sagernet.api.DaemonProto.buildSetNetBirdExitNodeRequest(
+                "nb-out",
+                io.nekohasekai.sagernet.api.NetBirdExitNodeSelection(mode = "disabled"),
+            ).size > 5
+        )
+        assertTrue(
+            io.nekohasekai.sagernet.api.DaemonProto.buildSetNetBirdNetworksRequest(
+                "nb-out",
+                listOf("corp-lan"),
+                true,
+            ).size > 5
+        )
+
+        // 5. DNSRule ip_match_ptr & Endpoint_NetBirdOptions UDP NAT fields
+        val dnsRule = SingBoxOptions.DNSRule_DefaultOptions().apply { ip_match_ptr = true }
+        assertEquals(true, dnsRule.ip_match_ptr)
+        val nbOpts = SingBoxOptions.Endpoint_NetBirdOptions().apply {
+            udp_mapping = "endpoint_independent"
+            udp_filtering = "address_and_port_dependent"
+            udp_nat_max = 1024
+        }
+        assertEquals("endpoint_independent", nbOpts.udp_mapping)
+        assertEquals("address_and_port_dependent", nbOpts.udp_filtering)
+        assertEquals(1024, nbOpts.udp_nat_max)
+    }
 }

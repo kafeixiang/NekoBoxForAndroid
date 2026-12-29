@@ -1451,6 +1451,8 @@ public class SingBoxOptions {
 
         public Boolean rule_set_ip_cidr_match_source;
 
+        public Boolean ip_match_ptr;
+
         public List<String> ip_cidr;
 
         public Boolean ip_is_private;
@@ -4448,6 +4450,9 @@ public class SingBoxOptions {
         public Boolean system;
         public String name;
         public Integer mtu;
+        public String udp_mapping;
+        public String udp_filtering;
+        public Integer udp_nat_max;
         public String state_directory;
         public String management_url;
         public String setup_key;
@@ -5556,6 +5561,8 @@ public class SingBoxOptions {
         public String client_subnet;
 
         public Boolean rule_set_ip_cidr_match_source;
+
+        public Boolean ip_match_ptr;
 
         public List<String> ip_cidr;
 

@@ -14,13 +14,15 @@ import java.io.File
 
 fun buildSingBoxEndpointNetBirdBean(
     bean: NetBirdBean,
+    profileId: Long? = null,
     fallbackHostname: String? = defaultTailscaleHostname(),
 ): SingBoxOptions.Endpoint_NetBirdOptions {
+    val defaultStateDirName = if (profileId != null && profileId > 0L) "netbird-$profileId" else "netbird"
     return SingBoxOptions.Endpoint_NetBirdOptions().apply {
         type = "netbird"
         state_directory = bean.stateDirectory.blankAsNull()
             ?: runCatching {
-                File(SagerNet.application.noBackupFilesDir, "netbird").apply { mkdirs() }.absolutePath
+                File(SagerNet.application.noBackupFilesDir, defaultStateDirName).apply { mkdirs() }.absolutePath
             }.getOrNull()
         management_url = bean.managementURL.blankAsNull()
         setup_key = bean.setupKey.blankAsNull()

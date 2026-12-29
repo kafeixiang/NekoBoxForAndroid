@@ -579,7 +579,7 @@ fun buildConfig(
                         is NetBirdBean -> {
                             vpnWithPushDNS[tagOut] = "netbird"
                             netbirdDnsOptions[tagOut] = (bean.acceptDefaultResolvers == true) to (bean.acceptSearchDomain == true)
-                            buildSingBoxEndpointNetBirdBean(bean)
+                            buildSingBoxEndpointNetBirdBean(bean, profileId = proxyEntity.id)
                         }
 
                         is TailscaleBean -> {

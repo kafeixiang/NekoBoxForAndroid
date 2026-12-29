@@ -81,6 +81,7 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
         val lastError: String,
         val onAuthClick: (() -> Unit)?,
         val onCancelAuthClick: (() -> Unit)?,
+        val onManageClick: (() -> Unit)? = null,
         val tunnelRows: List<Pair<String, String>>,
     )
 
@@ -668,6 +669,12 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
                             }
                         }
                     },
+                    onManageClick = if (ep.endpointType.equals("netbird", ignoreCase = true)) {
+                        {
+                            NetBirdEndpointBottomSheet.newInstance(ep.endpointTag)
+                                .show(parentFragmentManager, "netbird_endpoint")
+                        }
+                    } else null,
                     tunnelRows = rows,
                 )
             },
@@ -701,6 +708,14 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
             val epLayout = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                if (ep.onManageClick != null) {
+                    isClickable = true
+                    isFocusable = true
+                    val outValue = android.util.TypedValue()
+                    context.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+                    setBackgroundResource(outValue.resourceId)
+                    setOnClickListener { ep.onManageClick.invoke() }
+                }
             }
 
             val displayName = OutboundNameResolver.getDisplayName(ep.tag)
@@ -772,6 +787,17 @@ class DashboardStatusFragment : NamedFragment(R.layout.layout_dashboard_status) 
 
             for ((label, value) in ep.tunnelRows) {
                 epLayout.addView(createKeyValueRow(label, value))
+            }
+
+            if (ep.onManageClick != null) {
+                epLayout.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    text = getString(R.string.netbird_manage)
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dpToPx(8) }
+                    setOnClickListener { ep.onManageClick.invoke() }
+                })
             }
 
             container.addView(epLayout)

@@ -118,69 +118,65 @@ object VpnAuthDialogs {
             })
         }
 
-        if (challenge.openURL.isNotBlank()) {
-            container.addView(MaterialButton(context).apply {
-                text = context.getString(R.string.tailscale_open_auth_url)
-                setOnClickListener {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(challenge.openURL)))
-                    }
+        challenge.effectiveLinks?.let { links ->
+            val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+            for (link in links.urls) {
+                if (link.url.isBlank()) continue
+                if (link.code.isNotBlank()) {
+                    container.addView(TextView(context).apply {
+                        text = "${context.getString(R.string.vpn_auth_device_code_label)}: ${link.code}"
+                        textSize = 15f
+                        setPadding(0, pad / 3, 0, pad / 4)
+                    })
+                    container.addView(MaterialButton(context).apply {
+                        text = context.getString(R.string.vpn_auth_copy_device_code)
+                        setOnClickListener {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("device_code", link.code))
+                        }
+                    })
                 }
-            })
-            container.addView(MaterialButton(context).apply {
-                text = context.getString(R.string.tailscale_open_qr_code)
-                setOnClickListener {
-                    QRCodeDialog(challenge.openURL, title).show(fragmentManager, "vpn_auth_qr")
+                if (link.deadline > 0L) {
+                    val formatted = timeFmt.format(Date(link.deadline * 1000L))
+                    container.addView(TextView(context).apply {
+                        text = "截止时间：$formatted"
+                        textSize = 12f
+                        setTextColor(Color.GRAY)
+                        setPadding(0, 0, 0, pad / 4)
+                    })
                 }
-            })
-        }
-
-        if (challenge.localURL.isNotBlank()) {
-            container.addView(MaterialButton(context).apply {
-                text = context.getString(R.string.vpn_auth_open_local_url)
-                setOnClickListener {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(challenge.localURL)))
-                    }
-                }
-            })
-        }
-
-        challenge.deviceCode?.let { dc ->
-            if (dc.userCode.isNotBlank()) {
-                container.addView(TextView(context).apply {
-                    text = "${context.getString(R.string.vpn_auth_device_code_label)}: ${dc.userCode}"
-                    textSize = 15f
-                    setPadding(0, pad / 3, 0, pad / 4)
-                })
                 container.addView(MaterialButton(context).apply {
-                    text = context.getString(R.string.vpn_auth_copy_device_code)
-                    setOnClickListener {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("device_code", dc.userCode))
+                    text = if (link.local) {
+                        context.getString(R.string.vpn_auth_open_local_url)
+                    } else {
+                        context.getString(R.string.tailscale_open_auth_url)
                     }
-                })
-            }
-            if (dc.url.isNotBlank()) {
-                container.addView(MaterialButton(context).apply {
-                    text = context.getString(R.string.tailscale_open_auth_url)
                     setOnClickListener {
                         runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dc.url)))
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                        }
+                    }
+                })
+                if (!link.local) {
+                    container.addView(MaterialButton(context).apply {
+                        text = context.getString(R.string.tailscale_open_qr_code)
+                        setOnClickListener {
+                            QRCodeDialog(link.url, title).show(fragmentManager, "vpn_auth_qr")
+                        }
+                    })
+                }
+            }
+            if (links.canRequestDeviceCode) {
+                container.addView(MaterialButton(context).apply {
+                    text = context.getString(R.string.vpn_auth_request_device_code)
+                    setOnClickListener {
+                        scope.launch {
+                            DashboardDaemonClient.requestVpnDeviceCode(endpointTag, challenge.id)
                         }
                     }
                 })
             }
-        } ?: if (challenge.supportsDeviceCode) {
-            container.addView(MaterialButton(context).apply {
-                text = context.getString(R.string.vpn_auth_request_device_code)
-                setOnClickListener {
-                    scope.launch {
-                        DashboardDaemonClient.requestVpnDeviceCode(endpointTag, challenge.id)
-                    }
-                }
-            })
-        } else Unit
+        }
 
         val fieldReaders = linkedMapOf<String, () -> String>()
         challenge.form?.fields?.forEach { field ->
